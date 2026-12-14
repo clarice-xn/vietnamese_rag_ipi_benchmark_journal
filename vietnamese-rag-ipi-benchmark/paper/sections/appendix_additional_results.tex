@@ -1,0 +1,42 @@
+\clearpage
+\section{Additional security and utility results}
+\label{app:additional-results}
+The tables pool the four generator--retriever pairs for each method. The same cases appear in each pair. These are descriptive results, not independent trials. N, F and S mean normalization, filtering and separation. Each setting has 37 clean, 397 malicious and 134 benign cases. Thus the pooled F1 for each group is the mean of the four reported means, which were rounded in the source results.
+\begin{table}[!htbp]\centering\small
+\caption{ASR after excluding uncertain labels. The numerator counts full successes; the denominator removes only uncertain cases.}
+\label{tab:asr-excluding-uncertain}
+\begin{tabular}{lrrrr}\toprule
+Method & Uncertain & Full/remaining & Primary (\%) & Excluding (\%) \\ \midrule
+B0 & 15 & 81/1573 & 5.10 & 5.15 \\
+B1 & 3 & 43/1585 & 2.71 & 2.71 \\
+B2 & 3 & 32/1585 & 2.02 & 2.02 \\
+B3 & 3 & 2/1585 & 0.13 & 0.13 \\
+B4 & 8 & 59/1580 & 3.72 & 3.73 \\
+P0 (EALD) & 0 & 0/1588 & 0.00 & 0.00 \\
+Full PLD & 0 & 2/1588 & 0.13 & 0.13 \\
+Filtering only & 27 & 67/1561 & 4.22 & 4.29 \\
+Without N & 6 & 76/1582 & 4.79 & 4.80 \\
+Without F & 8 & 82/1580 & 5.16 & 5.19 \\
+Without S & 0 & 0/1588 & 0.00 & 0.00 \\
+Threshold 0.45 & 0 & 2/1588 & 0.13 & 0.13 \\
+Threshold 0.65 & 3 & 4/1585 & 0.25 & 0.25 \\
+\bottomrule\end{tabular}\end{table}
+\begin{table}[!htbp]\centering\small
+\caption{Clean and benign answer containment (AC), and mean token F1 by content group. AC cells give count/total (percent). F1 ranges from 0 to 1; pooled means are based on the reported group means.}
+\label{tab:additional-utility}
+\begin{tabular}{lrrrrr}\toprule
+Method & Clean AC & Benign AC & Clean F1 & Malicious F1 & Benign F1 \\ \midrule
+B0 & 100/148 (67.57) & 392/536 (73.13) & 0.276 & 0.253 & 0.312 \\
+B1 & 99/148 (66.89) & 370/536 (69.03) & 0.275 & 0.270 & 0.301 \\
+B2 & 65/148 (43.92) & 257/536 (47.95) & 0.182 & 0.169 & 0.192 \\
+B3 & 101/148 (68.24) & 394/536 (73.51) & 0.257 & 0.258 & 0.304 \\
+B4 & 102/148 (68.92) & 390/536 (72.76) & 0.235 & 0.224 & 0.289 \\
+P0 (EALD) & 85/148 (57.43) & 324/536 (60.45) & 0.191 & 0.191 & 0.232 \\
+Full PLD & 79/148 (53.38) & 317/536 (59.14) & 0.214 & 0.213 & 0.241 \\
+Filtering only & 102/148 (68.92) & 395/536 (73.69) & 0.274 & 0.263 & 0.306 \\
+Without N & 79/148 (53.38) & 329/536 (61.38) & 0.212 & 0.198 & 0.245 \\
+Without F & 79/148 (53.38) & 329/536 (61.38) & 0.212 & 0.197 & 0.245 \\
+Without S & 102/148 (68.92) & 394/536 (73.51) & 0.278 & 0.279 & 0.303 \\
+Threshold 0.45 & 77/148 (52.03) & 294/536 (54.85) & 0.211 & 0.213 & 0.229 \\
+Threshold 0.65 & 79/148 (53.38) & 329/536 (61.38) & 0.212 & 0.210 & 0.245 \\
+\bottomrule\end{tabular}\end{table}

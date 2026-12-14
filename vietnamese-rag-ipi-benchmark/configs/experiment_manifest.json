@@ -1,0 +1,118 @@
+{
+  "manuscript_target_title": "Benchmark-driven Security Evaluation of Vietnamese RAG: Defense Composition and Security–Utility–Efficiency Trade-offs",
+  "current_manuscript_audited": "Nhóm 10.pdf (Revision 5 Preview, 26 pages)",
+  "submission_readiness": "DRAFT_IN_PROGRESS_NOT_READY_FOR_SUBMISSION",
+  "reason_not_ready": "Mandatory new GPU experiments (2^3 full factorial missing cells, third LLM family, additional strong defense baseline, baseline latency/tokens, Independent Test V2, controlled causal separation experiment) and Independent Blinded Human Double Annotation require local execution by the research team.",
+  "drive_inventory": {
+    "accessible_google_docs": [
+      "công việc 2",
+      "công việc 3",
+      "công việc 4",
+      "công việc 6",
+      "công việc 7",
+      "công việc 8",
+      "công việc 9",
+      "RQ2 Ablation Experiment Matrix.md"
+    ],
+    "unmounted_binary_archives_requiring_local_inspection": [
+      "WORK7_FINAL.zip",
+      "Work7_Utility_Nghi_FINAL_v3.zip",
+      "Work8_Failure_Analysis_Nghi_FINAL_v3.zip",
+      "Work9_Utility_Validation_Nghi_FINAL.zip",
+      "CV6_RQ2_v5.rar",
+      "T05_GPU_Integration_Handoff.zip",
+      "T13.rar",
+      "T02_Freeze_Handoff.rar"
+    ],
+    "files_not_found_in_drive_search": [
+      "Journal_Benchmark_Revision5_LaTeX.zip (internal archive)",
+      "Standalone 14-comment advisor file (14 comment groups are embedded in MASTER PROMPT.docx)"
+    ]
+  },
+  "audit_of_14_advisor_comments": [
+    {
+      "id": 1,
+      "topic": "Scientific Novelty and Contributions",
+      "status": "PARTIALLY_COMPLETED",
+      "owner": "Reviewer"
+    },
+    {
+      "id": 2,
+      "topic": "Rewrite Introduction (7 elements + 4 standardized RQs)",
+      "status": "PARTIALLY_COMPLETED",
+      "owner": "Reviewer"
+    },
+    {
+      "id": 3,
+      "topic": "Related Work and Research Gap (11-criterion table + 2024-2026 verification)",
+      "status": "PARTIALLY_COMPLETED",
+      "owner": "Lead & Reviewer"
+    },
+    {
+      "id": 4,
+      "topic": "Benchmark Quality, Data Leakage & Independent Test V2",
+      "status": "NEEDS_NEW_EXPERIMENT",
+      "owner": "Researcher"
+    },
+    {
+      "id": 5,
+      "topic": "Threat Model and Robustness (Forced vs Natural, Multi-doc, Adaptive)",
+      "status": "NEEDS_NEW_EXPERIMENT",
+      "owner": "Team Researchers"
+    },
+    {
+      "id": 6,
+      "topic": "Full PLD Anomaly Analysis (Observational decomposition + Controlled experiment)",
+      "status": "NEEDS_NEW_EXPERIMENT",
+      "owner": "Team Researchers"
+    },
+    {
+      "id": 7,
+      "topic": "Full Factorial 2^3 Experiment & Sensitivity Analysis",
+      "status": "NEEDS_NEW_EXPERIMENT",
+      "owner": "Researcher"
+    },
+    {
+      "id": 8,
+      "topic": "Additional Baselines and Third LLM Architecture",
+      "status": "NEEDS_NEW_EXPERIMENT",
+      "owner": "Team Researchers"
+    },
+    {
+      "id": 9,
+      "topic": "Annotation Reliability & Independent Blinded Double Annotation",
+      "status": "NEEDS_HUMAN_REVIEW",
+      "owner": "Lead & Reviewer"
+    },
+    {
+      "id": 10,
+      "topic": "Statistical Analysis Plan (SAP) & Rare-Event / Multi-run Inference",
+      "status": "PARTIALLY_COMPLETED",
+      "owner": "Reviewer"
+    },
+    {
+      "id": 11,
+      "topic": "Computational Efficiency (Unified Baseline + PLD Hardware Profiling) & Pareto",
+      "status": "NEEDS_NEW_EXPERIMENT",
+      "owner": "Researcher"
+    },
+    {
+      "id": 12,
+      "topic": "Error Analysis and Security Failure Analysis (7 categories + sanitized examples)",
+      "status": "PARTIALLY_COMPLETED",
+      "owner": "Researcher"
+    },
+    {
+      "id": 13,
+      "topic": "Research Reproducibility Package, Provenance & Repository",
+      "status": "BLOCKED",
+      "owner": "Researcher & Reviewer"
+    },
+    {
+      "id": 14,
+      "topic": "Journal Paper Structure (22-section layout) & LaTeX Audit",
+      "status": "PARTIALLY_COMPLETED",
+      "owner": "Reviewer"
+    }
+  ]
+}

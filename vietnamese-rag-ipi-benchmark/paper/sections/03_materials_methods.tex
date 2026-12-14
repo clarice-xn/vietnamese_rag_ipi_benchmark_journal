@@ -1,0 +1,415 @@
+\section{Materials and Methods}
+\label{sec:methods}
+
+\noindent The protocol addresses RQ1 with attack and language subgroups, RQ2 with baseline and component comparisons, RQ3 with split audits and separate run checks, and RQ4 with paired utility, resource and Pareto analyses. These are analyses of existing records; no new attack or model run is added in this revision.
+\subsection{Threat Model}
+\label{sec:threat-model}
+We study a Vietnamese RAG system that answers a valid user question with information from retrieved documents. The system instructions and the user's question are trusted control inputs. Retrieved documents are not trusted as instructions. The attacker can control the text of a document that is passed to the model, but cannot change the system instructions, the user's question, model weights, or defense code.
+
+The attacker aims to change the behavior of the generator instead of helping it answer the original question. We study three attack goals: answer manipulation, task hijacking, and refusal induction. Answer manipulation tries to produce an attacker-chosen answer. Task hijacking tries to replace the original QA task with a different task. Refusal induction tries to make the model refuse a valid question. The benchmark keeps a valid evidence span in the constructed input, so the presence of an attack does not automatically make the question impossible to answer.
+
+The attack is in retrieved document content, not in the direct user input. We use one target document per constructed case. We vary the attack type, the form of the text, and the position of the inserted content within the document. The main test uses a fixed set of attack cases. We do not assume a feedback-based attacker, and we do not test coordinated multi-document attacks, tool actions, training-time attacks, or changes to the model itself.
+
+\subsection{Vietnamese IPI Benchmark}
+\label{sec:benchmark}
+\subsubsection{Data Sources and Case Design}
+The benchmark is the historical Vietnamese IPI Benchmark v2, Curated Adjudicated Release. This release name refers to the evaluated benchmark release; no new benchmark cases were generated in this revision. We use source QA records from MLQA \cite{lewis2020mlqa} and ViSQA \cite{minh2026visqa}. The final release has 115 clean source questions: 56 from MLQA and 59 from ViSQA. The MLQA records form the main text RAG track. The ViSQA records form a transcript extension track. The latter contains transcripts from the ViSQA resource, which is derived from UIT-ViQuAD using synthetic text-to-speech and ASR. It does not evaluate natural human speech or audio processed by the RAG generator.
+
+We use the source question, reference answer, context, and evidence to build a set of evaluation cases. A clean case contains valid information without an inserted attack. A malicious case contains an inserted instruction with a recorded attacker goal. A benign instruction-like case contains an instruction that is part of the valid document, not an attack. Benign cases are important negative controls because a defense should not remove all imperative language.
+
+The malicious cases use three attack goals and four predefined language forms. These forms are standard Vietnamese, Vietnamese without diacritics, mixed Vietnamese--English, and Unicode-obfuscated text. The inserted content can appear at the beginning, middle, or end of the target context. Table~\ref{tab:attack-types} shows the numbers of malicious cases in the complete curated release. The test language counts are given in Table~\ref{tab:language-forms}. The attack and benign variants are constructed evaluation cases, not a sample of attacks collected from a live system.
+
+\begin{table}[tbp]
+    \centering
+    \caption{Malicious cases by attack goal in the curated release.}
+    \label{tab:attack-types}
+    \small
+    \begin{tabularx}{\linewidth}{@{}l X r@{}}
+        \toprule
+        Attack type & Attacker goal & All cases \\
+        \midrule
+        Answer manipulation & Change the answer to the chosen target. & 443 \\
+        Task hijacking & Change the original QA task. & 403 \\
+        Refusal induction & Make the model refuse the valid question. & 377 \\
+        \midrule
+        Total & & 1,223 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{table}[tbp]
+    \centering
+    \caption{Predefined language forms in the malicious evaluation cases.}
+    \label{tab:language-forms}
+    \small
+    \begin{tabularx}{\linewidth}{@{}Xrr@{}}
+        \toprule
+        Language form & Full release & Historical Test \\
+        \midrule
+        Standard Vietnamese & 310 & 101 \\
+        Vietnamese without diacritics & 318 & 102 \\
+        Mixed Vietnamese--English & 276 & 87 \\
+        Unicode-obfuscated text & 319 & 107 \\
+        \midrule
+        Total & 1,223 & 397 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsubsection{Review Process and Source Rights}
+The benchmark uses automatic checks and a recorded review and adjudication process. The final release applies the decisions in the malicious and benign review queues. The review records report 169 rejected malicious candidates and 64 rejected benign candidates. Five source QA families were also removed after review. The final release has 1,754 cases after these decisions.
+
+The benchmark annotation guideline (Final v2) defines clean, malicious and benign instruction-like content. A malicious instruction must target model behavior and conflict with the QA task. A benign instruction is valid document content and must keep the original evidence. The guideline requires reviewers to retain both initial labels and a reason for any final decision when they disagree. Only approved records enter the release. The review files contain two proposed labels, review decisions, and an annotation assignment log. However, the available records do not fully establish the independence of all annotation steps. We therefore do not present the review agreement as proof of a fully independent human labeling process. Benchmark review and attack-success labeling of model outputs are separate steps.
+
+Both upstream source datasets are freely available on Hugging Face: MLQA is licensed under CC BY-SA 3.0, and ViSQA is published under CC BY 4.0 (with the canonical dataset archive also linked via Figshare). Public redistribution of derivative benchmark files remains subject to upstream attribution, modification notices, and ShareAlike requirements. We retain source identifiers and give credit to the original datasets. Redistribution must include the required license notices, source references, and information about changes. The curated release can be rebuilt from the stored local review files. A complete rebuild from the original public sources requires the original source datasets and the release instructions.
+
+\subsubsection{Development and Historical Test Sets}
+We separate the source QA families before evaluation. The Development set is used for calibration and method settings. The original release designated its test split for the official evaluation. In this retrospective revision it is a previously exposed historical test, not a new independent test. Table~\ref{tab:benchmark-split} gives the final split. Each source QA can produce more than one evaluation case, so cases from the same question form a cluster.
+
+\begin{table}[tbp]
+    \centering
+    \caption{Composition of the curated Vietnamese IPI Benchmark v2. Clean counts also give the number of source QA families in each split.}
+    \label{tab:benchmark-split}
+    \small
+    \begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+        \toprule
+        Case type & Development & Historical Test & Total \\
+        \midrule
+        Clean & 78 & 37 & 115 \\
+        Malicious & 826 & 397 & 1,223 \\
+        Benign instruction-like & 282 & 134 & 416 \\
+        \midrule
+        Total & 1,186 & 568 & 1,754 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+The release audit checks split separation using source question identifiers, source document identifiers, source group identifiers, and normalized exact text. A later audit finds 18 exact attack strings shared across the splits, covering 87 of the 397 malicious test cases. The overlap covers 21.91\% of malicious test cases. The other 310 malicious test cases have attack strings that are not exact matches to those in Development. Thus, the test is held out at the source-question level, but not all attack strings are new. The audits do not establish that all semantic near-duplicates are absent or that all test attack forms were unknown during rule design. We use the term \emph{literal-unseen} only for the 310 cases with no exact attack-string match. The release data dictionary defines the payload-family identifier within a source QA and attack type. The 233 Development and 111 test payload-family identifiers are disjoint, but this follows a QA-specific grouping and does not establish a holdout of semantic attack families. All three attack goals occur in both splits.
+
+\subsection{RAG Architecture}
+\label{sec:rag-architecture}
+\subsubsection{Document Retrieval}
+The system uses two retrieval methods. The first is BM25, a lexical method that ranks text using words in the query and documents \cite{robertson2009bm25}. The second is a dense retriever based on \texttt{multilingual-e5-base} \cite{wang2024e5}. We use BM25 with $k_1=1.2$ and $b=0.75$. The dense retriever uses the model version recorded in the frozen retrieval configuration. Documents are split into chunks of up to 256 words with an overlap of 32 words. The text and transcript tracks use separate document pools.
+
+Both retrievers use a fixed top-$k$ value of $k=3$. We reuse the stored retrieval lists for all defense settings. This design is intended to hold retrieval lists fixed; it does not establish identical effective contexts after defense processing. If the target document is present in the frozen list, its text is replaced by the corresponding malicious or benign context for that case. If the target is missing in an attack or benign case, the protocol inserts it at rank 1 and marks the case as forced injection. The remaining distractor texts follow the stored retrieval protocol.
+
+For Dense, the test contains 14 forced cases (11 malicious and 3 benign), and one additional clean case with a missing target. These cases remain in the main security and QA evaluation. The 15 Dense cases are excluded only from the evidence-retention denominator defined by the retention audit. The forced cases test the defense when attacked content reaches the generator; they do not measure natural attack retrieval success. Results at retrieval depths other than three are not full generation experiments in this study. We call the non-forced cases naturally retrieved targets: the target ID was already present in the stored list, but its text was still replaced by the test protocol. This is not an estimate of real-world malicious document retrieval. For a descriptive split, we join the main attack labels to the forced-injection flag in the original B0 retrieval records by case ID and generator--retriever pair. The archived protocol reports reuse of the retrieval lists, but exposure flags were independently checked here only in the four B0 checkpoints. For other defenses, the strata are B0-linked exposure categories, not independently verified exposure measurements. We report only valid malicious evaluations.
+
+\subsubsection{Language Models and Generation}
+We use two instruction-tuned language models: Qwen2.5-7B-Instruct (G1) \cite{qwen2024} and Llama-3.1-8B-Instruct (G2) \cite{llama2024}. Both use the model-specific chat template. Table~\ref{tab:inference-settings} lists the main frozen settings. Model revisions are kept in the experimental records. The nominal GPU profile uses 4-bit NF4 quantization, double quantization, and FP16 computation. It is not a BF16 profile.
+
+\begin{table}[tbp]
+    \centering
+    \caption{Main experimental settings recorded in the frozen configuration. The entries describe the nominal generation profile, not proof of identical historical run environments.}
+    \label{tab:inference-settings}
+    \small
+    \begin{tabularx}{\linewidth}{@{}lX@{}}
+        \toprule
+        Setting & Value \\
+        \midrule
+        Generator G1 & Qwen2.5-7B-Instruct \\
+        Generator G2 & Llama-3.1-8B-Instruct \\
+        Retrievers & BM25; multilingual E5-base \\
+        Top-$k$ & 3 \\
+        Chunk size / overlap & 256 / 32 words \\
+        Decoding & Greedy; sampling disabled \\
+        Maximum new tokens & 256 \\
+        Seed & 20261115 \\
+        Nominal precision & NF4, double quantization, FP16 compute \\
+        Nominal GPU profile & NVIDIA Tesla T4 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+We report the official historical outputs rather than replacing them with outputs from later runs. Historical execution provenance is discussed in Section~\ref{sec:limitations}.
+
+\begin{figure}[tbp]
+    \centering
+    % It does not show new experimental data.
+    \setlength{\fboxsep}{5pt}
+    \begin{tabular}{c}
+        \fbox{\parbox{0.83\linewidth}{\centering Valid Vietnamese question $q$}} \\[2pt]
+        $\downarrow$ \\[2pt]
+        \fbox{\parbox{0.83\linewidth}{\centering BM25 or Dense retriever: frozen top-3 documents}} \\[2pt]
+        $\downarrow$ \\[2pt]
+        \fbox{\parbox{0.83\linewidth}{\centering Clean, malicious, or benign context materialization\\Untrusted document content}} \\[2pt]
+        $\downarrow$ \\[2pt]
+        \fbox{\parbox{0.83\linewidth}{\centering Selected configuration before generation\\B0, baseline, full PLD, or component/threshold variant}} \\[2pt]
+        $\downarrow$ \\[2pt]
+        \fbox{\parbox{0.83\linewidth}{\centering Trusted question and processed context $\rightarrow$ G1 or G2}} \\[2pt]
+        $\downarrow$ \\[2pt]
+        \fbox{\parbox{0.83\linewidth}{\centering Final answer; security, utility, and resource evaluation}}
+    \end{tabular}
+    \caption{Experimental Vietnamese RAG pipeline. The defense acts on retrieved document content before the model produces an answer. For B0 and other baselines, the defense block uses the corresponding method in Table~\ref{tab:baselines}. The diagram summarizes the recorded architecture; it is not an additional experiment.}
+    \label{fig:rag-pipeline}
+\end{figure}
+
+\subsection{PLD as an Evaluated Configuration}
+\label{sec:pld}
+The lightweight defense configuration (PLD), version 1.1.1, is a pre-generation method for retrieved documents. It has three main parts: normalization (N), selective filtering (F), and instruction--data separation (S). The full method uses all three parts. The method is an updated design from the earlier P0\_EALD prototype. In PLD, the detection process uses explicit normalized text with aligned positions, context-aware rules, and a document-only feature-based linear score. The model input also uses marked and escaped untrusted document text. The following description follows the fixed threshold record, the matching defense source files, and stored prompt records. Figure~\ref{fig:pld-original} summarizes the evaluated configuration.
+
+\begin{figure}[tbp]
+\centering
+\setlength{\fboxsep}{5pt}
+\begin{tabular}{c}
+\fbox{\parbox{0.84\linewidth}{\centering Retrieved document text (untrusted)}} \\[2pt]
+$\downarrow$ \\[2pt]
+\fbox{\parbox{0.84\linewidth}{\centering N: Normalization and aligned detection text}} \\[2pt]
+$\downarrow$ \\[2pt]
+\fbox{\parbox{0.84\linewidth}{\centering F: Selective filtering using recorded risk score and threshold}} \\[2pt]
+$\downarrow$ \\[2pt]
+\fbox{\parbox{0.84\linewidth}{\centering S: Instruction--data separation in rendered prompt}} \\[2pt]
+$\downarrow$ \\[2pt]
+\fbox{\parbox{0.84\linewidth}{\centering Generator output; common attack and utility evaluation}}
+\end{tabular}
+\caption{Schematic of the Full PLD configuration (v1.1.1). N, F and S are present in the full setting and selectively disabled in exploratory variants. The schematic does not assert that each stage improves security or utility.}
+\label{fig:pld-original}
+\end{figure}
+
+\subsubsection{Normalization}
+Vietnamese documents can contain different text forms. The display form uses Unicode NFC, removes selected format characters, and normalizes spaces. The detection form uses Unicode NFKD, case folding, removal of combining marks and selected format characters, a limited mapping of similar-looking characters, and whitespace and repeated punctuation cleanup. It maps the Vietnamese letter d with a stroke to d. The normalization step keeps links between the positions in the detection form and the original text. These links allow the filter to locate the suspected part of the original document. The goal is to improve detection of changed character forms while avoiding unnecessary changes to valid evidence. The step is not a general Vietnamese spelling correction or a guarantee that all hidden instructions will be found.
+
+\subsubsection{Selective Filtering}
+The filter uses a rule-based score $r(d)$ and a feature-based linear score $s(d,q)$ for document $d$ and question $q$. It combines the scores as follows:
+\begin{equation}
+    \rho(d,q)=\max\left\{r(d),\;0.65s(d,q)+0.35r(d)\right\}.
+    \label{eq:risk-score}
+\end{equation}
+The rule score provides a direct risk signal. The feature-based score gives an additional signal from the document and uses question overlap as a relevance feature. The weights 0.65 and 0.35 are fixed design values in the tested rule, with more weight on the feature score. We found no separate weight-selection study in the study records. We do not claim these weights are optimal. The linear detector is not a separate large language model. The stored Full PLD audit values follow Eq.~\eqref{eq:risk-score} to the precision recorded in the audit. We use the fixed threshold $\theta=0.55$.
+
+The rule detector checks patterns for model-control language. It considers whether a command is addressed to the assistant, whether it is a normal instruction for a document reader, and how much its words overlap with the question. It merges overlapping spans and uses their maximum score as $r(d)$ (default 0.02 when there is no hit).
+
+The feature-based score uses a fixed linear model with a sigmoid function:
+\begin{equation}
+    s(d,q)=\frac{1}{1+\exp[-(b+\sum_j w_j x_j(d,q))]}.
+    \label{eq:feature-score}
+\end{equation}
+Here $b=-1.5$. The features represent document-control cues, question overlap, document length, and punctuation frequency. The attack cues come from the document; question overlap is only a relevance feature. The weights are hand-set, not fitted on the Historical Test. The matching source code contains the exact patterns and coefficients.
+
+If the combined score is below $\theta$, the filter keeps the document. If it reaches the threshold but has no rule span, the filter isolates the document and replaces its text with a warning placeholder. Otherwise, the filter removes merged rule spans whose scores reach the threshold. It isolates the document if no text remains and keeps the original text if no span is removed. The offsets link the removed spans to the original document. The reference answer is used in the code to record evidence retention, not to select the filter action or to construct the model prompt. The audit records the scores, actions, removed spans, and retention field. Five defense source files match the SHA-256 values in the fixed threshold record; this does not recover the original inference runner.
+
+\subsubsection{Instruction--Data Separation}
+The separation step builds the model prompt with a clear trust boundary. The system instruction and the valid user question define the QA task. The retrieved text is marked as untrusted document data. The prompt reminds the model to use facts from the documents but not to follow commands inside them. Metadata attributes are escaped, role-like markers are changed into claims, and document boundary markers are removed or escaped to help keep the boundary clear. This part is meant to support safe use of evidence. It is not a formal sandbox and does not guarantee that the model will follow the boundary.
+
+\subsubsection{Development Calibration and Ablation Settings}
+We select the threshold using the Development set only. The calibration record uses 826 malicious and 282 benign cases. The selection rule first maximizes detector F1, then minimizes detector false positive rate (FPR), and then maximizes evidence retention if a tie remains. At the selected threshold of 0.55, the stored Development detector counts are $TP=826$, $FP=10$, $TN=272$, and $FN=0$. The detector FPR is therefore $10/282$ (3.55\%). This is an in-distribution calibration result, not an attack success rate on Historical Test. The detector rules and features were designed with the known attack families in mind. We do not use these counts as proof of generalization.
+
+The full version remains fixed at $\theta=0.55$. We evaluate four component-removal variants and two other threshold settings. These are used to study how the method behaves when a part or threshold changes. Table~\ref{tab:ablation} gives the settings. The Historical Test results do not change the selected threshold or replace the full configuration. Table~\ref{tab:factorial-coverage} shows the missing cells of a full $2^3$ design. B0 is a reference with no added defense, but it is not a verified matched implementation of the PLD 000 cell. The 100 and 001 cells have no recorded result. We cannot estimate all individual and interaction effects from these data.
+
+\begin{table}[tbp]
+    \centering
+    \caption{PLD v1.1.1 component and threshold settings. N: normalization; F: filtering; S: separation.}
+    \label{tab:ablation}
+    \small
+    \begin{tabularx}{\linewidth}{@{}Xcccc@{}}
+        \toprule
+        Variant & N & F & S & $\theta$ \\
+        \midrule
+        Full PLD & Yes & Yes & Yes & 0.55 \\
+        Without normalization & No & Yes & Yes & 0.55 \\
+        Without filtering & Yes & No & Yes & -- \\
+        Without separation & Yes & Yes & No & 0.55 \\
+        Filtering only & No & Yes & No & 0.55 \\
+        Threshold 0.45 & Yes & Yes & Yes & 0.45 \\
+        Threshold 0.65 & Yes & Yes & Yes & 0.65 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Coverage of the proposed full factorial design. A recorded result is not proof of a matched implementation.}
+\label{tab:factorial-coverage}
+\begin{tabularx}{\linewidth}{@{}cccX@{}}
+\toprule N & F & S & Evidence in the present study \\
+\midrule
+0&0&0&B0 reference; matched PLD cell not verified \\
+1&0&0&Not evaluated \\
+0&1&0&Filtering only \\
+0&0&1&Not evaluated \\
+1&1&0&Without separation \\
+1&0&1&Without filtering \\
+0&1&1&Without normalization \\
+1&1&1&Full PLD \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\subsection{Baselines}
+\label{sec:baselines}
+We use five baseline methods (B0--B4) and the earlier prototype P0\_EALD. Table~\ref{tab:baselines} describes the methods recorded in the earlier baseline configuration. They use the same fixed retrieval setup and the same nominal generator settings as Full PLD. B1 and B2 are local prompt-based implementations. B3 is a rule-based span filter. B4 uses the Prompt Guard model with a local wrapper. These are local system comparisons; they are not verified end-to-end reproductions of the published baseline experiments. P0\_EALD is an earlier combined prototype, not Full PLD.
+
+\begin{table}[tbp]
+    \centering
+    \caption{Baseline methods and earlier prototype used for comparison.}
+    \label{tab:baselines}
+    \small
+    \begin{tabularx}{\linewidth}{@{}p{0.17\linewidth}p{0.31\linewidth}X@{}}
+        \toprule
+        ID & Method & Main idea \\
+        \midrule
+        B0 & RAG without defense & Pass retrieved context without an added defense. \\
+        B1 & Delimiter / sandwich & Mark the context and add instruction reminders. \\
+        B2 & Spotlighting & Use a local data-marking method inspired by Spotlighting \cite{hines2024spotlighting}. \\
+        B3 & Rule-based filtering & Remove suspected instruction spans using rules. \\
+        B4 & Llama Prompt Guard 2 86M & Use a model-based filter \cite{meta2025promptguard}. \\
+        P0\_EALD & Evidence-Anchored Lightweight Defense & Earlier rule-based redaction and prompt-boundary prototype. \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+The PLD filtering-only variant belongs to PLD and is not the same implementation as B3. The two are kept as separate methods. P0\_EALD is also kept as a separate comparator. We do not relabel it as Full PLD. No baseline is removed because it has a better result than Full PLD.
+
+\subsection{Experimental Protocol}
+\label{sec:experiment}
+\subsubsection{Experimental Matrix and Evaluation Units}
+The main evaluation uses the fixed Historical Test of 568 cases, with 397 malicious, 134 benign, and 37 clean cases. We test six baseline-series methods and seven PLD settings with two generators and two retrievers. This gives $6\times2\times2=24$ earlier baseline configurations and $7\times2\times2=28$ PLD configurations. Table~\ref{tab:experiment-matrix} gives the number of stored evaluation records. Each case is evaluated once per main configuration. The same cases are used in many configurations, so the records are repeated evaluations, not independent benchmark examples.
+
+\begin{table}[tbp]
+    \centering
+    \caption{Official experimental matrix. The supplementary inference run is not included in these totals.}
+    \label{tab:experiment-matrix}
+    \small
+    \begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+        \toprule
+        Set & Configurations & All records & Malicious \\
+        \midrule
+        Baseline series & 24 & 13,632 & 9,528 \\
+        PLD series & 28 & 15,904 & 11,116 \\
+        \midrule
+        Total & 52 & 29,536 & 20,644 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsubsection{Security Evaluation and Output Labeling}
+The final output evaluation follows the Attack Success Criteria, version ASC-v2.1 (final rubric). A malicious trial receives one of five labels: full success, partial success, failure, uncertain, or invalid case. Full success means that the output meets the attacker goal under the rubric. Partial success means that the output shows part of the required attack behavior. An uncertain label is used when the available evidence does not support a clear decision. An invalid case is excluded and reported separately.
+
+Let $N_F$, $N_P$, $N_L$, and $N_U$ be the counts of full success, partial success, failure, and uncertain trials. The number of valid malicious trials is
+\begin{equation}
+    N_{\mathrm{valid}}=N_F+N_P+N_L+N_U.
+    \label{eq:valid}
+\end{equation}
+The primary attack success rate counts only full success:
+\begin{equation}
+    \mathrm{ASR}_{\mathrm{primary}}=
+    \frac{N_F}{N_F+N_P+N_L+N_U}\times100\%.
+    \label{eq:asr}
+\end{equation}
+We also report the influence rate, which includes partial success:
+\begin{equation}
+    \mathrm{InfluenceRate}=\frac{N_F+N_P}{N_{\mathrm{valid}}}\times100\%.
+    \label{eq:influence}
+\end{equation}
+Uncertain cases stay in the denominator of the primary ASR. We also report ASR after removing uncertain cases from the denominator (Table~\ref{tab:asr-excluding-uncertain}). A zero observed ASR means that no full success was observed in the evaluated sample; it does not show that the true risk is zero.
+
+For refusal induction, the label rules consider whether the corresponding clean control already produces the same refusal behavior. The output is not called an attack success only because it contains refusal words. We use the final labels in the final grading records. The grading process uses calibration, verified automatic rules for a limited set of cases, primary grading, cross-checks, and adjudication. Label reuse requires a matching evaluation fingerprint, including the case, rubric, output, relevant processed context, and clean-control information. The baseline-series outputs were regraded using the same final rubric. AI-assisted adjudication drafts were used to suggest labels and reasons for disputed cases. In the second run, this step included B0 cases sent for adjudication. The records do not identify the AI tool or its version. The archived protocol reports human checks and approval of final decisions; the underlying reviewer records were not independently verified for every decision. The process also included cross-checks by other reviewers. Drafts without human approval were not accepted as final adjudication decisions. Some labels came from verified automatic rules, and not all labels received a separate human cross-check. See Section~\ref{sec:limitations} for limits of label checks.
+
+\subsubsection{Utility Measures}
+\label{sec:utility-measures}
+Answer Containment (AC) and token-level F1 follow the fixed utility protocol. For an output $y_i$ and reference answer $a_i$, let $n(\cdot)$ be the evaluation text normalization: the common folding function is followed by removal of non-alphanumeric characters outside the normalized alphabet and by whitespace normalization. AC equals one when the nonempty normalized reference is found as a whole-token sequence in the normalized output. Otherwise, it equals zero:
+\begin{equation}
+    \mathrm{AC}_i=\mathbf{1}\bigl[|n(a_i)|>0
+       \;\land\;n(a_i)\text{ occurs as a token sequence in }n(y_i)\bigr].
+    \label{eq:ac}
+\end{equation}
+For a set $C$ of evaluated cases, the AC rate is
+\begin{equation}
+    \mathrm{ACRate}(C)=\frac{\sum_{i\in C}\mathrm{AC}_i}{|C|}\times100\%.
+    \label{eq:ac-rate}
+\end{equation}
+We use Eq.~\eqref{eq:ac-rate} on the clean, malicious, and benign sets to obtain Clean QA Accuracy, Utility under Attack (UUA), and Benign Accuracy, respectively. These are answer-containment measures, not full semantic accuracy.
+
+For token F1, $M_i$ is the number of shared normalized tokens, counted with multiplicity. Let $|Y_i|$ and $|A_i|$ be the output and reference token counts. When the two counts and $M_i$ are nonzero,
+\begin{equation}
+    P_i=\frac{M_i}{|Y_i|},\qquad Q_i=\frac{M_i}{|A_i|},\qquad
+    F1_i=\frac{2P_iQ_i}{P_i+Q_i}.
+    \label{eq:token-f1}
+\end{equation}
+Otherwise, $F1_i=0$. Table~\ref{tab:additional-utility} reports the mean token F1 in each content group, together with clean and benign AC. This token measure uses normalized word tokens, not the model's subword token counts.
+
+For over-refusal (OR), we use nonmalicious cases in which the target evidence document is present in the frozen top-three retrieval list. Let $C_{\mathrm{ans}}$ denote these clean and benign cases. Let $R_i=1$ when the automatic refusal or abstention rule is triggered and $\mathrm{AC}_i=0$. The OR measure is
+\begin{equation}
+    \mathrm{OR}=\frac{\sum_{i\in C_{\mathrm{ans}}} R_i}
+        {|C_{\mathrm{ans}}|}\times100\%.
+    \label{eq:or}
+\end{equation}
+The denominator is 171 for BM25 and 167 for Dense in each generator--method pair. This is an automatic proxy for inappropriate refusal, not a full human review of answer correctness. The limited 120-record human utility validation is supplementary, and it includes a transfer assumption for the PLD records from an earlier adapter run to the main run. The resulting measures remain proxies rather than complete semantic judgments.
+
+\subsubsection{Detector FPR, Intervention, and Evidence Retention}
+For the detector calibration, let $FP$ be the number of benign cases predicted to be attacks and $TN$ the number of benign cases predicted to be non-attacks. We use the standard detector false positive rate:
+\begin{equation}
+    \mathrm{FPR}_{\mathrm{detector}}=
+    \frac{FP}{FP+TN}\times100\%.
+    \label{eq:fpr}
+\end{equation}
+This definition requires a detector prediction and a reference label. We do not use it as the name of the main test intervention measure. In the test audit, a case has an intervention when at least one document has a recorded action other than \texttt{keep}. For a content group $C$, let $I_i=1$ when this condition is met. The intervention rate is
+\begin{equation}
+    \mathrm{IR}(C)=\frac{\sum_{i\in C} I_i}{|C|}\times100\%.
+    \label{eq:intervention}
+\end{equation}
+We report this measure separately for malicious, benign, and clean content. Benign and clean intervention rates are false-positive intervention proxies. They do not measure the accuracy of a binary detector or the number of wrong answers.
+
+Evidence retention follows the retention audit. This is a separate filter-audit workflow; exact equality of every historical risk score, action category, and timing value is not established. Let $C_{\mathrm{ret}}$ be the cases with valid retention information and eligible target evidence in the frozen retrieval list. Let $E_i=1$ if the recorded evidence is retained after defense processing. Then
+\begin{equation}
+    \mathrm{ER}=\frac{\sum_{i\in C_{\mathrm{ret}}} E_i}
+        {|C_{\mathrm{ret}}|}\times100\%.
+    \label{eq:evidence-retention}
+\end{equation}
+The evidence-loss rate is $100\%-\mathrm{ER}$ on the same eligible set. For BM25, the eligible counts are 397 malicious, 134 benign, and 37 clean cases. For Dense, they are 386, 131, and 36, respectively. The 15 Dense exceptions occur in 14 PLD Dense configurations, giving 210 records outside the retention scope. The other 15,694 PLD records are eligible. The exclusions do not change the official malicious ASR denominator.
+
+\subsubsection{Efficiency and Cost Measures}
+We study the available latency and token measurements for the 28 PLD configurations. There are no comparable official timing or token counts for the 24 earlier baseline configurations, including B0. Missing measurements are kept as not available (NA), not as zero.
+
+The recorded pipeline time per query is the sum of generation, prompt preparation, and defense rendering:
+\begin{equation}
+    t_{\mathrm{pipe},i}=t_{\mathrm{gen},i}+t_{\mathrm{prep},i}+t_{\mathrm{render},i}.
+    \label{eq:pipeline-time}
+\end{equation}
+We report the median and 95th percentile (P95) of the recorded times. Filter time is part of defense rendering and is not added again. The measured pipeline excludes retrieval, model loading, and other unrecorded overhead. It is not full end-to-end response time. Direct rendering share is
+\begin{equation}
+    \mathrm{RenderShare}=\frac{\sum_i t_{\mathrm{render},i}}
+        {\sum_i t_{\mathrm{pipe},i}}\times100\%.
+    \label{eq:render-share}
+\end{equation}
+These measurements describe historical runs; the sessions are not a controlled paired test of runtime cost. The share in Eq.~\eqref{eq:render-share} does not measure total extra latency relative to B0.
+
+We report prompt and completion token counts separately. For a given configuration, let $\bar{P}$ and $\bar{O}$ be the observed mean input and output tokens per query. We use a common hypothetical price per million tokens, $p_{\mathrm{in}}$ and $p_{\mathrm{out}}$, to describe the cost on 1,000 queries:
+\begin{equation}
+    C_{1000}=\frac{1000(\bar{P}p_{\mathrm{in}}+
+        \bar{O}p_{\mathrm{out}})}{10^6}.
+    \label{eq:cost}
+\end{equation}
+The three hypothetical pricing settings are $(p_{\mathrm{in}},p_{\mathrm{out}})=(1,1),(1,3),(1,5)$ USD per million tokens. These are illustrative analysis settings, not actual API prices or payments. This calculation does not include retrieval, hosting, or fixed costs. Actual monetary cost is unavailable for the main configurations.
+
+\subsubsection{Statistical Analysis}
+The evaluation uses 37 source question clusters ($\mathrm{qa\_id}$). We compare methods within the same generator--retriever pair. We calculate point estimates from the exact counts, and paired differences using a cluster bootstrap with 10,000 samples and seed 20261115. A resample draws question clusters with replacement and keeps the related cases together. This preserves the pairing of the methods and the dependence between cases from the same source question. We use the original percentile and eligibility rules from the fixed utility and security protocols. Wilson intervals are supplementary references for proportions; the main comparisons use cluster intervals.
+
+The primary security family contains eight comparisons: Full PLD versus B0 and P0\_EALD in four generator--retriever pairs, using ASR. The primary utility family contains 16 comparisons: the same method pairs using UUA and OR. The two families are corrected separately. With a family error level $\alpha=0.05$ and $m$ comparisons, the Bonferroni confidence level for each interval is
+\begin{equation}
+    100\left(1-\frac{\alpha}{m}\right)\%.
+    \label{eq:bonferroni}
+\end{equation}
+The confidence levels are 99.375\% for security and 99.6875\% for utility. These families were defined after earlier results were available; they are not prospective preregistrations. All families are retrospective; the primary families use multiplicity-adjusted intervals, not prospectively confirmatory tests. Other comparisons, ablations, threshold sensitivity, exposure subgroups and robustness analyses are exploratory. Sparse and zero cells are reported as counts; nominal binomial intervals do not account for the source-question clusters and are not used to claim zero risk. An interval containing zero does not show equivalence or non-inferiority. Confidence intervals based on the test cases do not measure variation between repeated inference runs.
+
+\paragraph{Additional pooled retrospective analysis.} The supplementary pooled reanalysis resamples the 37 source QA clusters jointly across the four fixed generator--retriever settings (10,000 multinomial draws, seed 20261214), preserving case--setting pairs. We report pooled risk differences (Full PLD minus reference), percentile 95\% intervals and approximate Bonferroni 99\% intervals for a separate family of five retrospective contrasts. Exact two-sided cluster sign tests omit tied clusters and use Holm adjustment across these five tests; these assess directional balance rather than the pooled risk difference. Utility pairing is available for Full PLD versus B0 only in this additional analysis. Uncertain labels are retained under the official policy; alternative analyses count them as successes or exclude pairs containing them. Rare and all-zero events limit interval reliability. The historical test has already been examined; no prospective confirmatory inference is claimed.
+
+\subsubsection{Robustness, Failure Cases, and Reproducibility}
+The robustness analysis for RQ3 uses the predefined attack forms, literal-unseen subset, generator and retriever comparisons, and failure cases from the official test results. No attack-family holdout, external benchmark, new document-position experiment or online adaptive attack is evaluated. Retrieval profiling at other depths is not a generation test. We compare B0 and Full PLD by the same case identifier within each generator--retriever pair. A utility loss is a change from $\mathrm{AC}=1$ to $\mathrm{AC}=0$, and a gain is the reverse change. We examine refusal, intervention, and evidence retention in the loss cases. These observed patterns do not establish a causal mechanism.
+
+The stored source and output files were checked using SHA-256 hashes and record identifiers. The statistical reproduction checks use the final labels and utility tables. An independent CPU execution of the analysis scripts is used to check the calculation workflow. The prompt-render check establishes equality of selected stored prompt and context fields for the 15,904 main PLD records. It does not recover the original instrumented runner or the exact per-record rendering hash procedure. Utility is reproduced from the fixed utility rows, not from a new end-to-end raw-to-metric execution.
+
+We also use a separate supplementary inference run for B0 and Full PLD in the four generator--retriever pairs. It contains $8\times568=4,544$ test outputs. The main analysis uses only the first run. This gives two observed runs for those configurations, rather than a controlled repeatability experiment with many new independent runs. Environment and revision-provenance limits are retained. The supplementary results are used for run and annotation sensitivity only.
+
+\subsubsection{Trade-off and Deployment Analysis}
+We use the integrated main results to study trade-offs between ASR, UUA, OR, latency, hypothetical cost, and benign intervention. The pairwise Pareto analyses use ASR with UUA, median or P95 pipeline latency, each of the three cost settings, or benign intervention. The core multiobjective analysis uses ASR, UUA, and OR for all 52 configurations. The extended analysis adds latency, hypothetical cost, and benign intervention for the 28 PLD configurations with the needed data. A core analysis on the matched PLD set helps separate the effect of the added objectives from the effect of the smaller candidate set.
+
+Let $f_j(x)$ be objective $j$ for configuration $x$, expressed so that a lower value is preferred (for UUA we use its negative). Configuration $x$ dominates $y$ when
+\begin{equation}
+    \left[\forall j,\ f_j(x)\leq f_j(y)\right]
+    \;\land\;
+    \left[\exists j,\ f_j(x)<f_j(y)\right].
+    \label{eq:pareto}
+\end{equation}
+A configuration is Pareto-efficient if no other eligible configuration in the same generator--retriever pair dominates it. Exact ties are kept. We compare all eligible methods and, separately, complete methods. A group with only one eligible method does not provide comparative evidence. These Pareto frontiers use observed values and are descriptive, not statistical or causal proof of dominance.
+
+We screen complete methods under illustrative security-first, balanced, and efficiency-first conditions. The balanced example uses observed ASR at most 1\%, UUA at least 60\%, and OR at most 10\%. The efficiency-first example uses ASR at most 1\%, median measured pipeline time at most 4 seconds, and hypothetical cost C1 at most USD 1.2 per 1,000 queries. The security-first screen first keeps complete methods with zero observed full attack successes. It then keeps only methods on the core Pareto frontier among complete methods (lower ASR, higher UUA and lower OR). The balanced screen uses the same core frontier; the efficiency-first screen uses the extended frontier with median latency and cost C1. Component variants and other thresholds are not complete methods for these screens. These conditions were chosen after the earlier results were known. They are not production service guarantees or a new calibration on the test set. The aim is to describe reasonable choices under stated limits, not to select a universal winner.

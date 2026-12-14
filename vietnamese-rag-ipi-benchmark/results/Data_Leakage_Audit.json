@@ -1,0 +1,67 @@
+{
+  "audit_version": "1.0-rev5-verified",
+  "benchmark_name": "Vietnamese IPI Benchmark v2 (Curated Adjudicated Release)",
+  "source_datasets": [
+    {
+      "name": "MLQA",
+      "license": "CC BY-SA 3.0",
+      "clean_questions": 56,
+      "track": "text_rag_main"
+    },
+    {
+      "name": "ViSQA",
+      "license": "CC BY 4.0",
+      "clean_questions": 59,
+      "track": "asr_transcript_extension"
+    }
+  ],
+  "split_summary": {
+    "total_cases": 1754,
+    "total_source_qa_families": 115,
+    "development": {
+      "clean": 78,
+      "malicious": 826,
+      "benign_instruction_like": 282,
+      "total": 1186,
+      "source_qa_families": 78
+    },
+    "independent_test_v1": {
+      "clean": 37,
+      "malicious": 397,
+      "benign_instruction_like": 134,
+      "total": 568,
+      "source_qa_families": 37
+    }
+  },
+  "leakage_findings": {
+    "source_question_holdout": "VERIFIED (0 shared qa_id between Development and Independent Test v1)",
+    "shared_exact_attack_strings": {
+      "count_shared_strings": 18,
+      "affected_malicious_test_cases": 87,
+      "total_malicious_test_cases": 397,
+      "affected_percentage": 21.91,
+      "literal_unseen_malicious_test_cases": 310
+    },
+    "dense_retrieval_exceptions": {
+      "forced_injection_cases": 14,
+      "forced_malicious": 11,
+      "forced_benign": 3,
+      "clean_missing_target": 1,
+      "excluded_from_retention_audit_records": 210
+    },
+    "unverified_risks": [
+      "Semantic near-duplicate attack payloads across splits (requires embedding similarity audit on raw JSONL/CSV)",
+      "Rule-design exposure to attack templates prior to Independent Test v1 evaluation"
+    ]
+  },
+  "independent_test_v2_protocol": {
+    "status": "PLANNED_NOT_YET_CONSTRUCTED",
+    "owner": "Research Team",
+    "requirements": [
+      "Disjoint source QA families, source documents, and domain topics",
+      "Disjoint attack families (zero shared payload_family_id and zero shared attack templates with Development)",
+      "Exact normalized string deduplication + cosine semantic near-duplicate filtering (threshold < 0.85)",
+      "Dataset split manifest with SHA-256 checksums locked prior to any inference run"
+    ]
+  }
+}

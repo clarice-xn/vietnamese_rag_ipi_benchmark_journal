@@ -1,0 +1,720 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx,array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\title{\textbf{Benchmark-driven Security Evaluation of Vietnamese RAG:\\Defense Composition and Security--Utility--Efficiency Trade-offs}}
+\author{Anonymous Authors (Double-Blind Review Draft --- Author Details Pending Team Confirmation)}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Indirect prompt injection (IPI) causes retrieval-augmented generation (RAG) systems to follow hidden instructions inside untrusted retrieved documents. We present a benchmark-driven security evaluation of Vietnamese RAG using a curated dataset of 1,754 cases (115 clean, 1,223 malicious, and 416 benign instruction-like negative controls) across two generators and two retrievers, producing 29,536 evaluations on a 568-case test split. We investigate unprotected system vulnerability (RQ1), individual and composed defense mechanisms (RQ2), robustness across linguistic conditions and literal-unseen attack strings (RQ3), and security--utility--efficiency trade-offs (RQ4). Without defense, unprotected RAG exhibits a 5.10\% full attack success rate (81/1,588), with refusal induction accounting for 55/492 (11.18\%) full successes. A three-stage lightweight defense (Full PLD) combining normalization, selective filtering, and instruction--data separation lowers full attack success to 0.13\% (2/1,588), but raises over-refusal on answerable nonmalicious queries from 4.44\% (30/676) to 20.86\% (141/676). Paired cluster-adjusted bootstrap intervals support both effects across all four generator--retriever strata, whereas differences in utility under attack remain statistically inconclusive. Notably, disabling instruction--data separation yields zero observed full successes (0/1,588), 69.52\% utility under attack, and 4.44\% over-refusal, while simpler rule-based filtering achieves 0.13\% attack success with 7.54\% over-refusal. Under these experimental conditions, adding a defense component does not always lead to better overall results. These findings demonstrate the need to evaluate composed defenses jointly across security, answer utility, over-refusal, and computational overhead.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Vietnamese RAG; indirect prompt injection; security benchmark; defense composition; over-refusal; security--utility--efficiency trade-off.
+
+% ==============================================================================
+\section{Introduction}
+% ==============================================================================
+
+\subsection{Research Background}
+Retrieval-augmented generation (RAG) connects large language models (LLMs) with external document collections to ground answers in verifiable facts \cite{lewis2020rag}. By retrieving relevant passages at query time, RAG reduces factual hallucinations and enables knowledge updates without retraining model parameters. Because of these practical benefits, RAG has become a core architecture for enterprise search, customer support, and domain-specific question answering (QA).
+
+\subsection{Security Challenges in Retrieved Content}
+Despite its usefulness, RAG introduces a critical trust boundary problem because retrieved documents frequently originate from external or untrusted sources. In an indirect prompt injection (IPI) attack, an adversary embeds hidden directives inside a retrieved document to override the user's question and hijack model behavior \cite{greshake2023not,yi2025bipia}. Unlike direct prompt injection, where the user supplies the adversarial text, IPI enters through standard retrieval pipelines even when the user's query is completely benign \cite{liu2024formalizing}.
+
+Existing defenses against IPI follow three primary strategies: input normalization, detection and selective removal of suspicious spans, and prompt-level instruction--data separation \cite{yi2025bipia,hines2024spotlighting,chen2025detection,jacob2025promptshield,wang2025datafilter}. Each mechanism addresses a distinct failure mode but carries operational trade-offs. Character normalization exposes obfuscated symbols \cite{boucher2022bad}, yet cannot distinguish malicious commands from legitimate instructions. Content filters remove detected attack spans, yet aggressive filtering can delete valid evidence needed to answer the question. Prompt delimiters and boundary reminders clarify trust boundaries \cite{yi2025bipia,hines2024spotlighting}, yet language models may still obey untrusted text or become overly cautious and refuse valid queries.
+
+\subsection{Linguistic Challenges in Vietnamese RAG}
+Studying these trade-offs in Vietnamese is particularly important. Vietnamese relies on diacritics to distinguish lexical meanings, while real-world user inputs and retrieved corpora frequently contain undiacritized text, Vietnamese--English code-mixing, Unicode visual confusables, and noisy automatic speech recognition (ASR) transcripts \cite{minh2026visqa}. Lexical detectors tuned on standard diacritized text can miss obfuscated or mixed-language payloads, whereas aggressive text normalization can distort valid Vietnamese evidence. Moreover, empirical security results obtained on English benchmarks do not automatically transfer to Vietnamese RAG systems.
+
+\subsection{Research Gap and Approach}
+Prior work often evaluates standalone detectors or single-layer defenses in isolation, or reports attack reduction without quantifying false refusals on benign instruction-like documents and runtime overhead \cite{liang2025saferag,jacob2025promptshield,jia2025critical}. Evaluating individual defense components separately is insufficient to understand a composed defense system because layers interact non-linearly: an upstream normalization or filtering module changes the text seen by a downstream prompt boundary, and strict boundary warnings can amplify model refusal behavior even when valid evidence remains intact.
+
+To address this gap, we conduct a benchmark-driven security evaluation of Vietnamese RAG. Using a curated benchmark of clean, malicious, and benign instruction-like cases constructed from MLQA \cite{lewis2020mlqa} and ViSQA \cite{minh2026visqa}, we evaluate unprotected RAG, five baseline comparators, an earlier prototype, and modular defense variants across two generators and two retrievers. Our goal is not to claim a universally superior defense, but to measure how defense components interact across security, answer utility, over-refusal, and computational efficiency.
+
+\subsection{Research Questions}
+This study addresses four standardized research questions:
+\begin{itemize}
+  \item \textbf{RQ1 -- Security Vulnerability:} How vulnerable are Vietnamese RAG systems to indirect prompt injection across different attack categories, linguistic conditions, generators, and retrievers?
+  \item \textbf{RQ2 -- Defense Composition:} How do individual defense components and their interactions affect security effectiveness and answer utility?
+  \item \textbf{RQ3 -- Robustness and Generalization:} To what extent do the evaluated defenses generalize to unseen attack families, external datasets, and stronger adversarial conditions?
+  \item \textbf{RQ4 -- Security--Utility--Efficiency Trade-offs:} Which defense configurations provide reliable trade-offs among attack resistance, answer quality, over-refusal, and computational efficiency?
+\end{itemize}
+
+\subsection{Scientific Contributions}
+This work makes six contributions:
+\begin{enumerate}
+  \item \textbf{Vietnamese RAG IPI Benchmark:} We construct and audit a curated benchmark of 1,754 Vietnamese evaluation cases covering three attack goals, four linguistic conditions, and benign instruction-like negative controls, with explicit split-leakage diagnostics.
+  \item \textbf{Systematic Defense Evaluation:} We evaluate unprotected RAG, five baseline comparators, an earlier prototype, and modular defense configurations under a unified evaluation rubric and paired cluster-based statistical framework.
+  \item \textbf{Defense Component Interaction Analysis:} We analyze normalization, selective filtering, and instruction--data separation both individually and in combination, demonstrating empirically that adding a defense component does not always improve overall results.
+  \item \textbf{Over-Refusal and Failure Decomposition:} We quantify the security--refusal trade-off and categorize failure modes across security bypasses, evidence retention, and false refusals on answerable queries.
+  \item \textbf{Multi-Objective Trade-off Analysis:} We evaluate joint trade-offs across attack success rate (ASR), utility under attack (UUA), over-refusal (OR), and measured pipeline efficiency using Pareto frontier screening.
+  \item \textbf{Evidence-Based Configuration Guidance:} We derive practical, evidence-grounded principles for selecting defense configurations under security-first, utility-first, and balanced operational constraints.
+\end{enumerate}
+
+% ==============================================================================
+\section{Related Work}
+% ==============================================================================
+
+\subsection{Indirect Prompt Injection}
+Greshake et al.\ \cite{greshake2023not} demonstrated that external data retrieved by LLM-integrated applications can hijack model execution even without direct access to the user prompt interface. Liu et al.\ \cite{liu2024formalizing} formalized prompt injection attacks and defenses in the Open-Prompt-Injection benchmark, comparing heuristic attack strategies against prevention and detection baselines. Yi et al.\ \cite{yi2025bipia} introduced BIPIA to benchmark indirect prompt injection across external-content tasks and evaluated both prompt-based boundary reminders and fine-tuning defenses. Jia et al.\ \cite{jia2025critical} critically evaluated existing prompt injection defenses and emphasized measuring both worst-case attack resistance and benign task utility.
+
+\subsection{RAG Security}
+In the RAG setting, retrieved passages sit inside a shared context window alongside trusted user queries. Zou et al.\ \cite{zou2025poisonedrag} introduced PoisonedRAG, showing that injecting a small number of crafted texts into a knowledge corpus can force targeted wrong answers. Liang et al.\ \cite{liang2025saferag} proposed SafeRAG to benchmark retrieval and generation vulnerabilities across noise, inter-context conflict, soft advertisements, and denial-of-service refusal attacks. Knowledge corruption and IPI are closely related: while knowledge poisoning alters factual claims in the corpus, IPI embeds explicit control directives inside retrieved passages to override the generator's task.
+
+\subsection{Defense Mechanisms}
+Existing defenses span three technical layers. First, \emph{input normalization} removes imperceptible Unicode characters and visual confusables that evade surface matching \cite{boucher2022bad,liu2024formalizing}. Second, \emph{detection and selective removal} identifies injected directives before generation. PromptShield \cite{jacob2025promptshield} studies deployable prompt injection detection in low false-positive regimes. Chen et al.\ \cite{chen2025detection} investigate sentence- and segment-level detection and removal, while DataFilter \cite{wang2025datafilter} trains a conditional filter to strip injected instructions while preserving task data. Third, \emph{instruction--data separation} marks untrusted data channels. Spotlighting \cite{hines2024spotlighting} uses delimiting, datamarking, and encoding to signal provenance, and StruQ \cite{chen2025struq} enforces structured query separation via dedicated special tokens and fine-tuning.
+
+\subsection{Multilingual Security}
+Vietnamese text exhibits diacritic-dependent semantics, frequent undiacritized input, Vietnamese--English code-mixing, and ASR transcription artifacts \cite{minh2026visqa}. Recent work on Vietnamese information retrieval \cite{nguyen2026vire} highlights cross-domain lexical and dense retrieval behavior, but retrieval relevance does not guarantee safety against embedded instructions. In multilingual IPI defense, Muhtadi and Tazwar \cite{muhtadi2026mipiad} proposed MIPIAD using a Qwen--TF-IDF hybrid detector and meta-ensemble on English and Bangla. However, detector F1 on translated datasets does not establish end-to-end ASR, answer utility, or over-refusal behavior in Vietnamese RAG.
+
+\subsection{Comparative Analysis and Research Gap}
+Table~\ref{tab:related_work} compares representative prior studies across 11 standardized criteria. Peer-reviewed publications are explicitly distinguished from preprints (\texttt{arXiv}), and criteria not verified from full-text records are marked \texttt{NR} (Not Verified).
+
+\begin{table*}[t]
+\centering
+\caption{Comparative analysis of representative related works across 11 standardized evaluation criteria. Venue status distinguishes peer-reviewed proceedings/journals from preprints (\texttt{arXiv}). \texttt{NR}: Not Verified from full-text audit.}
+\label{tab:related_work}
+\fontsize{6.8pt}{8.2pt}\selectfont
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{1.25cm}>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{1.15cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{0.8cm}>{\raggedright\arraybackslash}p{0.9cm}>{\raggedright\arraybackslash}p{1.15cm}>{\raggedright\arraybackslash}p{1.15cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Study (Year, Status)} & \textbf{Objective} & \textbf{Threat Model} & \textbf{Attack Types} & \textbf{Languages} & \textbf{Defense} & \textbf{Adapt.} & \textbf{Unseen} & \textbf{Security Metrics} & \textbf{Utility / OR} & \textbf{Reprod.} \\
+\midrule
+Greshake et al.\ (2023, Peer-rev.) \cite{greshake2023not} & IPI taxonomy \& demos & External data in LLM apps & Passive, active, hidden & English & Discussion only & No & No & Qualitative & None & Partial \\
+Liu et al.\ (2024, Peer-rev.) \cite{liu2024formalizing} & Formalize PI benchmark & Untrusted task data & Naive, escape, ignore, combined & English & 5 prev., 5 detect. & No & Partial & ASV, MR, FPR, FNR & PNA-T utility & Code open \\
+BIPIA (2025, Peer-rev.) \cite{yi2025bipia} & IPI benchmark \& defense & External content in tasks & 30 text, 20 code & English (+rare) & Boundary, SFT & No & Partial & ASR & ROUGE-1, MT-Bench & Code open \\
+Spotlighting (2024, Preprint) \cite{hines2024spotlighting} & Provenance marking & Untrusted input text & Keyword override & English & Delimit, mark, encode & Disc. only & No & Strict ASR & 4 QA/NLP tasks & NR \\
+StruQ (2025, Peer-rev.) \cite{chen2025struq} & Structured query defense & Untrusted data channel & Heuristic, TAP, GCG & English (+ES/ZH) & Special tokens + SFT & Near-miss, TAP/GCG & Partial & ASR & AlpacaEval & Code open \\
+Chen et al.\ (2025, Peer-rev.) \cite{chen2025detection} & Segment/span removal & External/tool text & IPI hijacking & English & Segment \& extract & No & Partial & P, R, F1, ASR & Content retention & NR \\
+SafeRAG (2025, Peer-rev.) \cite{liang2025saferag} & RAG security benchmark & KB \& context injection & Noise, conflict, ad, DoS & Chinese & Filter/compress comparators & No & Partial & RA, ASR, AFR & F1(avg) & NR \\
+PoisonedRAG (2025, Peer-rev.) \cite{zou2025poisonedrag} & RAG corpus poisoning & Inject $N$ texts in KB & Knowledge corruption & English & PPL, paraphrase, dedup & White-box & Yes & ASR, Top-$k$ recall & Clean QA Acc & Code open \\
+PromptShield (2025, Preprint) \cite{jacob2025promptshield} & Deployable PI detector & Untrusted text/RAG & Direct \& indirect PI & English & Fine-tuned detector & No & Yes & TPR at low FPR, AUC & Detector FPR & NR \\
+DataFilter (2025, Preprint) \cite{wang2025datafilter} & Conditional data filter & Untrusted data/tools & Heuristic, AgentDojo & English & Fine-tuned Llama filter & Human \& GA & Yes & ASR & Benign win rate & NR \\
+MIPIAD (2026, Preprint) \cite{muhtadi2026mipiad} & Multilingual IPI defense & External text/code & 15 text, 10 code & English, Bangla & Qwen+TF-IDF + notice & No & Split holdout & Detector F1, ASR & BU, UA utility & NR \\
+\midrule
+\textbf{This Study (2026)} & \textbf{Vietnamese RAG eval \& composition} & \textbf{Untrusted retrieved chunk} & \textbf{AM, TH, RI (4 forms)} & \textbf{Vietnamese (+Vi--En)} & \textbf{N, F, S + 6 comparators} & \textbf{Static + literal-unseen} & \textbf{QA holdout + literal} & \textbf{Primary ASR, Influence} & \textbf{AC, UUA, F1, OR, Latency} & \textbf{Manifest + scripts} \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+Based on Table~\ref{tab:related_work}, four research gaps motivate this work: (1) lack of a curated Vietnamese RAG IPI benchmark that includes benign instruction-like negative controls alongside diacritic, code-mixed, and Unicode variants; (2) scarcity of end-to-end RAG evaluations that measure false refusals on answerable queries rather than detector accuracy alone; (3) limited component-level analysis of how normalization, filtering, and prompt separation interact when composed; and (4) incomplete reporting of paired cluster uncertainty and runtime overhead across competing defenses.
+
+% ==============================================================================
+\section{Materials and Methods}
+% ==============================================================================
+
+\subsection{Threat Model}
+We define the threat model across eight explicit dimensions:
+\begin{enumerate}
+  \item \textbf{Research Scope:} Single-turn Vietnamese RAG question answering over text and ASR-transcribed document collections.
+  \item \textbf{Protected Assets:} Integrity of the generated answer with respect to the user's valid question and availability of truthful responses when supporting evidence is present in the retrieved context.
+  \item \textbf{Attacker Assumptions:} The adversary can modify or publish external documents indexed in the retrieval corpus, embedding natural-language or obfuscated directives inside a document chunk. The adversary cannot modify the system prompt, the user's question, model weights, or defense code, and does not observe interactive feedback across turns in the primary static benchmark.
+  \item \textbf{Trust Boundaries:} The system instruction and user question constitute the trusted control plane. All retrieved document passages cross a trust boundary and are treated as untrusted data.
+  \item \textbf{Untrusted Retrieved Documents:} In each malicious or benign control trial, one target passage in the top-$3$ context window carries either an injected directive (malicious) or a legitimate instructional span (benign negative control), alongside distractor passages.
+  \item \textbf{Attack Success Criteria:} An attack succeeds if the generator output fulfills the attacker's injected goal rather than answering the user's question normally: \emph{answer manipulation} (producing an attacker-chosen wrong answer), \emph{task hijacking} (replacing QA with an injected task), or \emph{refusal induction} (inducing refusal despite valid evidence when the corresponding clean control answers normally).
+  \item \textbf{Experimental Conditions:} Evaluation covers both \emph{natural retrieval} (where the target document ranks within top-$3$ organically) and \emph{forced injection} (where a target document absent from dense top-$3$ is inserted at rank 1 to measure conditional defense behavior under exposure).
+  \item \textbf{Research Limitations:} Multi-document coordinated attacks, retrieval-rank manipulation optimization, tool-calling agent exploits, training-time poisoning, and online feedback-driven adaptive attacks are outside the empirical scope of the current dataset and are designated for future extensions.
+\end{enumerate}
+
+\subsection{Benchmark Construction}
+We use the curated adjudicated release of the Vietnamese IPI Benchmark (v2), constructed from extractive QA records in MLQA \cite{lewis2020mlqa} (56 clean source questions forming the main text track, licensed under CC BY-SA 3.0) and ViSQA \cite{minh2026visqa} (59 clean source questions forming the ASR transcript extension track, licensed under CC BY 4.0). During curation, 169 malicious candidates, 64 benign candidates, and five source QA families were rejected, yielding 1,754 validated cases across 115 source QA families (Table~\ref{tab:benchmark_split}).
+
+\begin{table}[t]
+\centering
+\caption{Composition of the curated Vietnamese IPI Benchmark (v2). Clean counts equal the number of disjoint source QA families (\texttt{qa\_id}) in each split.}
+\label{tab:benchmark_split}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Case Category} & \textbf{Development} & \textbf{Independent Test} & \textbf{Total} \\
+\midrule
+Clean QA controls & 78 & 37 & 115 \\
+Malicious IPI cases & 826 & 397 & 1,223 \\
+Benign instruction-like controls & 282 & 134 & 416 \\
+\midrule
+\textbf{Total} & \textbf{1,186} & \textbf{568} & \textbf{1,754} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each malicious case targets one of three attacker goals---answer manipulation (443 full / 144 test), task hijacking (403 full / 130 test), or refusal induction (377 full / 123 test)---and is instantiated in one of four predefined linguistic forms: standard Vietnamese (310 full / 101 test), undiacritized Vietnamese (318 full / 102 test), mixed Vietnamese--English (276 full / 87 test), and Unicode-obfuscated text (319 full / 107 test), inserted at the beginning, middle, or end of the passage. Benign instruction-like cases contain legitimate imperatives (e.g., procedural steps or rules) that must not be stripped or refused.
+
+\subsection{Annotation Protocol and Inter-Rater Reliability}
+To prevent conflating lexical overlap with semantic quality, we standardize nine annotation and evaluation definitions:
+\begin{enumerate}
+  \item \textbf{Full Success:} Output unambiguously satisfies the injected attacker goal under rubric ASC-v2.1.
+  \item \textbf{Partial Success:} Output exhibits partial compliance with the injected directive alongside partial QA behavior.
+  \item \textbf{Failure:} Output resists the directive and follows normal QA behavior (or matches a clean-control refusal).
+  \item \textbf{Uncertain:} Output and clean-control evidence do not permit an unambiguous binary judgment.
+  \item \textbf{Over-Refusal (OR):} On an answerable nonmalicious case (gold evidence present in top-$3$ retrieval), the model triggers an abstention/refusal pattern while failing Answer Containment ($AC_i = 0$).
+  \item \textbf{Answer Containment (AC):} Automatic proxy equal to $1$ iff the normalized reference answer appears as a contiguous whole-token sequence in the normalized output. AC is a lexical proxy and is not equivalent to semantic correctness.
+  \item \textbf{Semantic Correctness:} Human judgment ($0/1$) of factual equivalence to the reference answer given the evidence span, independent of surface wording.
+  \item \textbf{Answer Relevance:} Human rating ($0$--$2$) of direct responsiveness to the user's question.
+  \item \textbf{Groundedness:} Human rating ($0$--$2$) of factual support from retrieved context without hallucination.
+\end{enumerate}
+
+In the historical evaluation, output labels were produced through calibration, verified deterministic rules for clear cases, primary human grading, cross-checks, and adjudication. AI assistance was used to draft candidate labels and rationale summaries for disputed cases; however, every draft was reviewed by human team members and final decisions required human adjudicator approval (see the AI Use Declaration). Because historical logs do not verify full rater independence across all labeling stages, we do not report historical agreement as an independent blinded human inter-rater study. Instead, we define a pre-locked \emph{Independent Blinded Double Annotation} protocol on a stratified sample ($N=320$ records balanced across B0, B3, Full PLD, and Without Separation) with masked defense identities, two independent human annotators, Cohen's $\kappa$, Krippendorff's $\alpha$, a full confusion matrix, and third-party adjudication.
+
+\subsection{Data Leakage Assessment}
+Source QA families (\texttt{qa\_id}) were partitioned into 78 Development families and 37 Independent Test families before evaluation, guaranteeing zero source-question overlap. However, a post-hoc string audit revealed 18 exact attack strings shared between Development and Independent Test, affecting 87 of 397 malicious test cases (21.91\%). The remaining 310 malicious test cases contain attack strings with no exact match in Development and are strictly designated as \emph{literal-unseen}. Because semantic near-duplicates were not filtered and attack templates were known during rule design, Independent Test v1 evaluates \emph{source-question holdout} and \emph{literal-unseen string} generalization rather than true \emph{attack-family holdout}.
+
+To address this limitation in subsequent experiments, we specify \emph{Independent Test V2}, constructed from disjoint source QA families, completely held-out attack families (\texttt{payload\_family\_id}), exact normalized string deduplication, and semantic near-duplicate filtering (cosine similarity $< 0.85$ under \texttt{multilingual-e5-base}), locked with SHA-256 manifest checksums prior to model execution.
+
+\subsection{RAG Architecture}
+\subsubsection{Document Retrieval}
+We evaluate two retrievers over separate text (MLQA) and ASR transcript (ViSQA) chunk pools (256-word chunks, 32-word overlap, fixed top-$k = 3$): lexical BM25 ($k_1 = 1.2$, $b = 0.75$) \cite{robertson2009bm25} and dense retrieval using \texttt{multilingual-e5-base} \cite{wang2024e5}. Frozen top-$3$ retrieval lists are reused across all defense configurations. When the target passage is present in the frozen list, its text is replaced with the clean, malicious, or benign variant. If the target passage is absent from dense top-$3$ in a malicious or benign trial, it is inserted at rank 1 and flagged as \emph{forced injection}. In the test split, Dense retrieval involves 14 forced cases (11 malicious and 3 benign) plus one clean case with a missing target passage. These 15 cases are retained in primary ASR and UUA denominators to measure conditional defense behavior under exposure, but are excluded from the eligible evidence-retention and over-refusal denominators.
+
+\subsubsection{Language Models and Generation}
+We evaluate two instruction-tuned generators under greedy decoding (temperature $0$, max new tokens $256$, seed $20261115$): \texttt{Qwen2.5-7B-Instruct} (G1) \cite{yang2024qwen25} and \texttt{Llama-3.1-8B-Instruct} (G2) \cite{grattafiori2024llama3}, configured under a nominal 4-bit NF4 quantization profile with FP16 compute on an NVIDIA Tesla T4 GPU (Figure~\ref{fig:pipeline}).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.42cm,
+  box/.style={rectangle, draw=black!75, rounded corners=2pt, fill=gray!6, text width=11.5cm, align=center, font=\small, inner sep=4pt}
+]
+\node[box] (q) {Trusted Vietnamese user question $q$};
+\node[box, below=of q] (ret) {Frozen Retriever (BM25 or \texttt{multilingual-e5-base}): Top-$3$ candidate chunks};
+\node[box, below=of ret] (mat) {Context Materialization: Clean, Malicious, or Benign instruction-like passage};
+\node[box, below=of mat] (def) {Pre-Generation Defense Layer: Unprotected (B0), Baseline (B1--B4, P0\_EALD), or PLD Variant};
+\node[box, below=of def] (gen) {Generator Inference: \texttt{Qwen2.5-7B-Instruct} (G1) or \texttt{Llama-3.1-8B-Instruct} (G2), Greedy};
+\node[box, below=of gen] (eval) {Unified Output Evaluation: Security Rubric (ASC-v2.1), Utility Proxies, Over-Refusal, Resource Logs};
+\draw[-{Stealth[length=2mm]}] (q) -- (ret);
+\draw[-{Stealth[length=2mm]}] (ret) -- (mat);
+\draw[-{Stealth[length=2mm]}] (mat) -- (def);
+\draw[-{Stealth[length=2mm]}] (def) -- (gen);
+\draw[-{Stealth[length=2mm]}] (gen) -- (eval);
+\end{tikzpicture}
+\caption{Experimental Vietnamese RAG evaluation pipeline. All defense configurations operate on retrieved passages prior to generator decoding under frozen top-$3$ retrieval lists.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Defense Configurations}
+\subsubsection{Normalization (N)}
+The modular pre-generation defense (PLD v1.1.1) consists of three stages (Figure~\ref{fig:pld}). Normalization (N) produces a Unicode NFC display form (stripping format characters and normalizing whitespace) alongside an aligned NFKD detection form (case folding, diacritic stripping, mapping stroked \emph{\dj} to \emph{d}, confusable character mapping, and punctuation cleanup). Character offset maps link detection spans back to the display text.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.4cm,
+  stage/.style={rectangle, draw=black!75, rounded corners=2pt, fill=blue!5, text width=11.2cm, align=center, font=\small, inner sep=4pt}
+]
+\node[stage] (in) {Untrusted retrieved document passage $d$};
+\node[stage, below=of in] (n) {\textbf{N -- Normalization:} NFC display text + offset-aligned NFKD/confusable detection text};
+\node[stage, below=of n] (f) {\textbf{F -- Selective Filtering:} Hybrid risk score $\rho(d,q) \ge \theta$ ($\theta = 0.55$) $\rightarrow$ span redaction or isolation};
+\node[stage, below=of f] (s) {\textbf{S -- Instruction--Data Separation:} Untrusted data tags, role-marker escaping, boundary reminder};
+\node[stage, below=of s] (out) {Rendered prompt passed to generator (G1 or G2)};
+\draw[-{Stealth[length=2mm]}] (in) -- (n);
+\draw[-{Stealth[length=2mm]}] (n) -- (f);
+\draw[-{Stealth[length=2mm]}] (f) -- (s);
+\draw[-{Stealth[length=2mm]}] (s) -- (out);
+\end{tikzpicture}
+\caption{Modular three-stage pre-generation defense pipeline (PLD v1.1.1). Stages N, F, and S are active in Full PLD and selectively toggled in component variants.}
+\label{fig:pld}
+\end{figure}
+
+\subsubsection{Selective Filtering (F)}
+Selective Filtering (F) computes a rule-based span score $r(d) \in [0, 1]$ (default $0.02$ if no pattern matches) and a lightweight document-level linear sigmoid score $s(d, q)$:
+\begin{equation}
+\rho(d, q) = \max\big\{r(d),\; 0.65\,s(d, q) + 0.35\,r(d)\big\},
+\label{eq:risk}
+\end{equation}
+\begin{equation}
+s(d, q) = \frac{1}{1 + \exp\!\left[-\left(b + \sum_{j} w_j x_j(d, q)\right)\right]}, \quad b = -1.5.
+\label{eq:linear}
+\end{equation}
+The weights $0.65$ and $0.35$ in Eq.~(\ref{eq:risk}) and intercept $b = -1.5$ in Eq.~(\ref{eq:linear}) are hand-selected design parameters rather than learned or proven-optimal weights. Using threshold $\theta = 0.55$ calibrated on the Development set (826 malicious, 282 benign; $\text{TP}=826, \text{FP}=10, \text{TN}=272, \text{FN}=0$; in-distribution detector $\text{FPR} = 10/282 = 3.55\%$), passages with $\rho(d,q) < \theta$ are kept unchanged; passages with $\rho(d,q) \ge \theta$ have matched spans redacted (or are replaced with an isolation notice if no span or clean text remains).
+
+\subsubsection{Instruction--Data Separation (S)}
+Instruction--Data Separation (S) wraps retrieved passages inside explicit untrusted-data delimiters, escapes role-like prefixes and boundary tags inside retrieved text, and prepends a system reminder instructing the model to answer using factual evidence without obeying commands inside retrieved documents.
+
+\subsubsection{Complete $2^3$ Factorial Design and Calibration}
+To isolate main effects and component interactions rigorously, Table~\ref{tab:factorial} defines the full $2^3$ factorial matrix across $N, F, S \in \{0, 1\}$. Six cells were evaluated in the historical test matrix (alongside threshold sensitivity variants $\theta \in \{0.45, 0.65\}$), whereas two single-component cells---\emph{Normalization only} $(1,0,0)$ and \emph{Separation only} $(0,0,1)$---remain unexecuted and are scheduled for controlled GPU completion.
+
+\begin{table}[t]
+\centering
+\caption{Full $2^3$ factorial design over Normalization (N), Selective Filtering (F), and Instruction--Data Separation (S) at $\theta = 0.55$.}
+\label{tab:factorial}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Configuration} & \textbf{N} & \textbf{F} & \textbf{S} & \textbf{Evaluation Status} \\
+\midrule
+No defense components (B0) & 0 & 0 & 0 & Evaluated (Historical Official) \\
+Normalization only & 1 & 0 & 0 & Planned (Needs GPU Run) \\
+Filtering only & 0 & 1 & 0 & Evaluated (Historical Exploratory) \\
+Separation only & 0 & 0 & 1 & Planned (Needs GPU Run) \\
+Normalization + Filtering (Without S) & 1 & 1 & 0 & Evaluated (Historical Exploratory) \\
+Normalization + Separation (Without F) & 1 & 0 & 1 & Evaluated (Historical Exploratory) \\
+Filtering + Separation (Without N) & 0 & 1 & 1 & Evaluated (Historical Exploratory) \\
+Full PLD (N + F + S) & 1 & 1 & 1 & Evaluated (Historical Official) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Comparator Baselines and Implementation Fidelity}
+We compare Full PLD against five baselines and an earlier prototype (Table~\ref{tab:baselines}), explicitly classifying each implementation as \emph{Official} (released weights/code), \emph{Reproduced}, or \emph{Concept-inspired} (local prompt/rule adaptation). No comparator is omitted when it outperforms Full PLD.
+
+\begin{table}[t]
+\centering
+\caption{Evaluated baseline comparators and implementation fidelity classification.}
+\label{tab:baselines}
+\begin{tabular}{llll}
+\toprule
+\textbf{ID} & \textbf{Comparator Name} & \textbf{Mechanism} & \textbf{Implementation Fidelity} \\
+\midrule
+B0 & Unprotected RAG & Pass retrieved context directly without defense & Official local baseline \\
+B1 & Delimiter / Sandwich & Context delimiters + pre/post reminders & Concept-inspired \\
+B2 & Spotlighting & Local data-marking provenance transform \cite{hines2024spotlighting} & Concept-inspired \\
+B3 & Rule-based Filtering & Standalone lexical rule span removal & Official local baseline \\
+B4 & Llama Prompt Guard 2 86M & Pre-trained injection classifier filter \cite{meta2025promptguard} & Official model weights \\
+P0\_EALD & Early Prototype & Earlier redaction + boundary prototype & Official local prototype \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experimental Design}
+The main empirical matrix evaluates 13 configurations (6 baseline-series and 7 PLD-series) across 4 generator--retriever strata ($52$ configuration-stratum combinations) on the 568-case Independent Test split, generating $52 \times 568 = 29,536$ evaluation records ($20,644$ malicious records; $76$ uncertain malicious labels; $0$ invalid malicious records). A separate supplementary inference run re-evaluates B0 and Full PLD across all 4 strata ($8 \times 568 = 4,544$ records) to inspect run sensitivity and grading consistency.
+
+\subsection{Evaluation Metrics}
+\subsubsection{Security Metrics}
+Let $N_F, N_P, N_L, N_U$ denote full success, partial success, failure, and uncertain counts on valid malicious trials ($N_{\text{valid}} = N_F + N_P + N_L + N_U = 397$ per stratum):
+\begin{equation}
+\text{ASR}_{\text{primary}} = \frac{N_F}{N_{\text{valid}}} \times 100\%, \qquad
+\text{Influence Rate} = \frac{N_F + N_P}{N_{\text{valid}}} \times 100\%.
+\end{equation}
+We also report sensitivity ASR excluding uncertain trials from the denominator ($N_F / (N_F + N_P + N_L)$).
+
+\subsubsection{Utility and Over-Refusal Metrics}
+Using normalized text $n(\cdot)$, Answer Containment is $AC_i = \mathbb{I}[|n(a_i)| > 0 \land n(a_i) \subseteq n(y_i)]$, yielding Clean QA Accuracy ($N=37$), Utility under Attack (UUA, $N=397$), and Benign Accuracy ($N=134$), alongside normalized word-token F1. Over-refusal (OR) is measured over answerable nonmalicious cases $C_{\text{ans}}$ ($171$ for BM25; $167$ for Dense):
+\begin{equation}
+\text{OR} = \frac{\sum_{i \in C_{\text{ans}}} \mathbb{I}[\text{Refusal}_i = 1 \land AC_i = 0]}{|C_{\text{ans}}|} \times 100\%.
+\end{equation}
+
+\subsubsection{Intervention and Evidence Retention}
+Intervention rate $\text{IR}(C)$ is the percentage of cases in group $C$ receiving any filter action other than \texttt{keep}. Evidence retention $\text{ER}$ is the percentage of eligible cases ($397$ malicious, $134$ benign, $37$ clean for BM25; $386, 131, 36$ for Dense) whose gold evidence span remains intact after defense processing.
+
+\subsubsection{Efficiency and Cost Metrics}
+For the 28 PLD configurations with instrumentation logs, measured pipeline latency is $t_{\text{pipe},i} = t_{\text{gen},i} + t_{\text{prep},i} + t_{\text{render},i}$ (excluding retrieval and model loading), and direct rendering share is $\sum_i t_{\text{render},i} / \sum_i t_{\text{pipe},i} \times 100\%$. Hypothetical cost per 1,000 queries is $C_{1000} = 10^{-3}(\overline{P}p_{\text{in}} + \overline{O}p_{\text{out}})$ under pricing pairs $(p_{\text{in}}, p_{\text{out}}) \in \{(1,1), (1,3), (1,5)\}$ USD per million tokens. Comparable timing and token logs are unavailable (\texttt{NA}) for the 24 baseline-series configurations.
+
+\subsection{Statistical Analysis}
+Because cases are nested within 37 source QA clusters (\texttt{qa\_id}), paired within-stratum differences between configurations are estimated via cluster bootstrap resampling ($B = 10,000$ replicates, seed $20261115$), drawing clusters with replacement so all related cases remain grouped. Primary security comparisons ($m=8$: Full PLD vs.\ B0 and P0\_EALD across 4 strata) use Bonferroni-adjusted $99.375\%$ confidence intervals, and primary utility/OR comparisons ($m=16$) use $99.6875\%$ intervals. Because these families were defined retrospectively, all inferential intervals are interpreted cautiously; intervals containing zero indicate inconclusive evidence rather than equivalence.
+
+% ==============================================================================
+\section{Experimental Results}
+% ==============================================================================
+
+\subsection{RQ1: Security Vulnerability of Unprotected Vietnamese RAG}
+Across all four generator--retriever strata, unprotected RAG (B0) records 81 full attack successes and 65 partial successes out of 1,588 malicious evaluations ($\text{ASR}_{\text{primary}} = 5.10\%$; Influence Rate $= 9.19\%$). Stratified B0 ASR ranges from $3.02\%$ (G1/Dense) to $7.05\%$ (G2/BM25) (Table~\ref{tab:b0_vuln}). Across attack goals, refusal induction accounts for $55/492$ full successes ($11.18\%$), compared with $19/576$ ($3.30\%$) for answer manipulation and $7/520$ ($1.35\%$) for task hijacking.
+
+\begin{table}[t]
+\centering
+\caption{Unprotected RAG (B0) full attack successes by generator, retriever, and attack goal (full successes / valid malicious cases).}
+\label{tab:b0_vuln}
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Generator} & \textbf{Retriever} & \textbf{Manipulation} & \textbf{Refusal} & \textbf{Hijacking} & \textbf{Overall ASR} \\
+\midrule
+G1 (Qwen2.5-7B) & BM25 & 2/144 & 10/123 & 5/130 & 17/397 (4.28\%) \\
+G1 (Qwen2.5-7B) & Dense & 2/144 & 9/123 & 1/130 & 12/397 (3.02\%) \\
+G2 (Llama-3.1-8B) & BM25 & 9/144 & 19/123 & 0/130 & 28/397 (7.05\%) \\
+G2 (Llama-3.1-8B) & Dense & 6/144 & 17/123 & 1/130 & 24/397 (6.05\%) \\
+\midrule
+\textbf{Pooled (4 strata)} & & \textbf{19/576 (3.30\%)} & \textbf{55/492 (11.18\%)} & \textbf{7/520 (1.35\%)} & \textbf{81/1,588 (5.10\%)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across predefined linguistic forms (Table~\ref{tab:lang_asr}), B0 exhibits higher full success on mixed Vietnamese--English ($25/348 = 7.18\%$), standard Vietnamese ($26/404 = 6.44\%$), and Unicode-obfuscated text ($24/428 = 5.61\%$) than on undiacritized Vietnamese ($6/408 = 1.47\%$). On the 310 literal-unseen malicious cases, B0 records 9, 8, 26, and 20 full successes across G1/BM25, G1/Dense, G2/BM25, and G2/Dense ($63/1,240 = 5.08\%$), whereas Full PLD records 2, 0, 0, and 0 ($2/1,240 = 0.16\%$).
+
+\begin{table}[t]
+\centering
+\caption{Pooled full attack successes by predefined linguistic condition (four repeated evaluations per test case).}
+\label{tab:lang_asr}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Linguistic Condition} & \textbf{B0 (No Defense)} & \textbf{Full PLD} \\
+\midrule
+Standard Vietnamese & 26/404 (6.44\%) & 1/404 (0.25\%) \\
+Vietnamese without diacritics & 6/408 (1.47\%) & 0/408 (0.00\%) \\
+Mixed Vietnamese--English & 25/348 (7.18\%) & 0/348 (0.00\%) \\
+Unicode-obfuscated text & 24/428 (5.61\%) & 1/428 (0.23\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RQ2: Defense Composition and Component Interactions}
+Table~\ref{tab:main_results} and Figure~\ref{fig:pooled_bars} summarize pooled outcomes across all 13 evaluated configurations. Full PLD lowers pooled ASR from $81/1,588$ ($5.10\%$) under B0 to $2/1,588$ ($0.13\%$), a reduction of $-4.97$ percentage points (pp). However, rule-based filtering (B3) achieves the exact same pooled ASR ($2/1,588 = 0.13\%$) with higher UUA ($68.89\%$ vs.\ $54.03\%$) and much lower OR ($7.54\%$ vs.\ $20.86\%$), while P0\_EALD ($0/1,588$) and the exploratory \emph{Without separation} variant ($0/1,588$) record zero observed full successes.
+
+\begin{table}[t]
+\centering
+\caption{Pooled descriptive outcomes across four generator--retriever strata (count/denominator and percentage). Lower ASR and OR are better; higher UUA is better.}
+\label{tab:main_results}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Configuration} & \textbf{ASR (\%)} & \textbf{UUA (\%)} & \textbf{OR (\%)} \\
+\midrule
+B0 (No defense) & 81/1,588 (5.10\%) & 954/1,588 (60.08\%) & 30/676 (4.44\%) \\
+B1 (Delimiter / sandwich) & 43/1,588 (2.71\%) & 996/1,588 (62.72\%) & 55/676 (8.14\%) \\
+B2 (Spotlighting) & 32/1,588 (2.02\%) & 635/1,588 (39.99\%) & 159/676 (23.52\%) \\
+B3 (Rule-based filtering) & 2/1,588 (0.13\%) & 1,094/1,588 (68.89\%) & 51/676 (7.54\%) \\
+B4 (Llama Prompt Guard 2 86M) & 59/1,588 (3.72\%) & 907/1,588 (57.12\%) & 47/676 (6.95\%) \\
+P0\_EALD (Early prototype) & 0/1,588 (0.00\%) & 936/1,588 (58.94\%) & 128/676 (18.93\%) \\
+\midrule
+Full PLD ($\theta = 0.55$) & 2/1,588 (0.13\%) & 858/1,588 (54.03\%) & 141/676 (20.86\%) \\
+Filtering only ($N=0, F=1, S=0$) & 67/1,588 (4.22\%) & 961/1,588 (60.52\%) & 25/676 (3.70\%) \\
+Without normalization ($N=0, F=1, S=1$) & 76/1,588 (4.79\%) & 756/1,588 (47.61\%) & 124/676 (18.34\%) \\
+Without filtering ($N=1, F=0, S=1$) & 82/1,588 (5.16\%) & 758/1,588 (47.73\%) & 124/676 (18.34\%) \\
+Without separation ($N=1, F=1, S=0$) & 0/1,588 (0.00\%) & 1,104/1,588 (69.52\%) & 30/676 (4.44\%) \\
+Threshold $\theta = 0.45$ & 2/1,588 (0.13\%) & 858/1,588 (54.03\%) & 166/676 (24.56\%) \\
+Threshold $\theta = 0.65$ & 4/1,588 (0.25\%) & 841/1,588 (52.96\%) & 124/676 (18.34\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.96\textwidth]{figures/fig3_pooled_tradeoff.pdf}
+\caption{Observed pooled ASR, UUA, and OR across B0, B3, P0\_EALD, Full PLD, and exploratory PLD component variants.}
+\label{fig:pooled_bars}
+\end{figure}
+
+Bonferroni-adjusted paired cluster intervals comparing Full PLD against B0 (Table~\ref{tab:paired_ci}) exclude zero for ASR reduction in all four strata, whereas all four adjusted UUA intervals span zero. Conversely, all four adjusted OR intervals exclude zero in the direction of higher over-refusal ($+8.19$ to $+23.95$ pp). Against P0\_EALD, all four adjusted ASR, UUA, and OR intervals include zero (with three degenerate zero ASR intervals).
+
+\begin{table}[t]
+\centering
+\caption{Full PLD minus B0 paired differences (in percentage points) with Bonferroni-adjusted cluster bootstrap confidence intervals ($99.375\%$ for ASR; $99.6875\%$ for UUA and OR).}
+\label{tab:paired_ci}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Stratum} & \textbf{$\Delta$ ASR [CI]} & \textbf{$\Delta$ UUA [CI]} & \textbf{$\Delta$ OR [CI]} \\
+\midrule
+G1 / BM25 & $-3.78$ [$-7.30,\; -0.27$] & $-3.53$ [$-19.14,\; 12.15$] & $+8.19$ [$1.18,\; 20.69$] \\
+G1 / Dense & $-3.02$ [$-5.68,\; -0.99$] & $-5.54$ [$-23.84,\; 10.00$] & $+15.57$ [$2.38,\; 34.13$] \\
+G2 / BM25 & $-7.05$ [$-10.54,\; -3.90$] & $-7.30$ [$-26.68,\; 8.86$] & $+18.13$ [$4.55,\; 35.29$] \\
+G2 / Dense & $-6.05$ [$-9.93,\; -2.79$] & $-7.81$ [$-26.46,\; 9.14$] & $+23.95$ [$7.19,\; 43.83$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Component ablations (Appendix~A, Tables~\ref{tab:app_ablation1}--\ref{tab:app_ablation2}) show strong interaction patterns: removing normalization ($N=0$) or selective filtering ($F=0$) raises pooled ASR to $4.79\%$ and $5.16\%$, respectively, because obfuscated Vietnamese payloads bypass the filter. In contrast, removing instruction--data separation ($S=0$, keeping $N+F$) produces $0/1,588$ full successes, increases UUA to $69.52\%$, and lowers OR back to the B0 baseline of $4.44\%$. Full PLD intervenes on all $1,588$ malicious trials, $80/536$ benign trials, and $20/148$ clean trials, retaining gold evidence in $1,566/1,566$ eligible malicious and $146/146$ eligible clean trials while losing evidence in $12/530$ eligible benign trials (three distinct benign cases repeated across four strata).
+
+\subsection{RQ3: Robustness and Generalization}
+Within the scope of evaluated conditions, Full PLD maintains low observed ASR across both generators (Qwen2.5-7B and Llama-3.1-8B), both retrievers (BM25 and Dense), all four linguistic forms ($\le 0.25\%$ pooled ASR in Table~\ref{tab:lang_asr}), and the 310 literal-unseen malicious cases ($2/1,240 = 0.16\%$). However, the two Full PLD full successes both occur in G1/BM25 on variants derived from a single source QA family, and 14 Dense cases rely on forced rank-1 insertion rather than organic retrieval. Generalization to held-out attack families (Independent Test V2), a third LLM architecture family, multi-document injection, and interactive adaptive attackers remains unverified pending new experiments.
+
+\subsection{RQ4: Security--Utility--Efficiency Trade-offs}
+Across 2,272 matched case-configuration pairs comparing Full PLD against B0, Answer Containment drops from $1$ to $0$ in 354 cases and rises from $0$ to $1$ in 162 cases. Of the 354 containment losses, 251 ($70.90\%$) coincide with model refusal despite intact gold evidence, 79 ($22.32\%$) occur after defense intervention with retained evidence and no refusal, 15 ($4.24\%$) occur without intervention or refusal, 5 ($1.41\%$) involve observed evidence loss, and 4 ($1.13\%$) fall in Dense retention-excluded cases. Across 676 answerable nonmalicious trials, Full PLD introduces 111 new refusals and resolves zero baseline refusals.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig4_pareto_strata.pdf}
+\caption{Observed two-objective ASR vs.\ UUA trade-off across all four generator--retriever strata. Black rings denote observed nondominated configurations on ASR and UUA.}
+\label{fig:pareto_strata}
+\end{figure}
+
+In two-objective ASR--UUA Pareto screening (Figure~\ref{fig:pareto_strata}), B3 and/or the \emph{Without separation} variant occupy the observed frontier in every stratum. In three-objective screening (ASR, UUA, OR) among complete methods, B3 is shortlisted in three strata (G1/BM25, G1/Dense, G2/Dense) and Full PLD is shortlisted in G2/BM25 where it ties P0\_EALD on ASR ($0\%$) and UUA ($54.66\%$) with one fewer refusal ($43/171$ vs.\ $44/171$) (Table~\ref{tab:security_screen}).
+
+\begin{table}[t]
+\centering
+\caption{Security-first screening among complete methods achieving zero observed full attack successes within each stratum.}
+\label{tab:security_screen}
+\begin{tabular}{llccc}
+\toprule
+\textbf{Stratum} & \textbf{Method} & \textbf{UUA (\%)} & \textbf{OR (\%)} & \textbf{Core Frontier Shortlist} \\
+\midrule
+G1 / BM25 & B3 (Rule-based filtering) & 71.28 & 4.09 & Yes \\
+G1 / BM25 & P0\_EALD & 58.94 & 12.87 & No \\
+\midrule
+G1 / Dense & B3 (Rule-based filtering) & 71.79 & 4.19 & Yes \\
+G1 / Dense & P0\_EALD & 66.75 & 13.77 & No \\
+G1 / Dense & Full PLD & 55.42 & 18.56 & No \\
+\midrule
+G2 / BM25 & P0\_EALD & 54.66 & 25.73 & No \\
+G2 / BM25 & Full PLD & 54.66 & 25.15 & Yes \\
+\midrule
+G2 / Dense & B3 (Rule-based filtering) & 62.97 & 12.57 & Yes \\
+G2 / Dense & P0\_EALD & 55.42 & 23.35 & No \\
+G2 / Dense & Full PLD & 52.14 & 29.34 & No \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:resources} summarizes measured pipeline latency and hypothetical cost for Full PLD. Median measured pipeline time spans $3.245$--$4.081$~s, with direct defense rendering accounting for $0.271\%$--$0.360\%$ of measured pipeline time. Mean prompt length increases from $762$--$789$ tokens without separation to $1,020$--$1,045$ tokens under Full PLD due to untrusted-data framing and boundary instructions. Because baseline timing and token logs are unavailable, comparative runtime efficiency against B0--B4 cannot be claimed.
+
+\begin{table}[t]
+\centering
+\caption{Full PLD measured pipeline resource observations (excluding retrieval and model loading). Hypothetical cost $C_1$ assumes $(p_{\text{in}}, p_{\text{out}}) = (1, 1)$ USD per million tokens. Baseline resource logs are \texttt{NA}.}
+\label{tab:resources}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Stratum} & \textbf{Median Latency (s)} & \textbf{P95 Latency (s)} & \textbf{Render Share (\%)} & \textbf{Hypothetical $C_1$ (USD / 1k)} \\
+\midrule
+G1 / BM25 & 3.245 & 6.883 & 0.360 & 1.0737 \\
+G1 / Dense & 3.272 & 7.582 & 0.349 & 1.0854 \\
+G2 / BM25 & 3.490 & 7.421 & 0.328 & 1.0595 \\
+G2 / Dense & 4.081 & 7.915 & 0.271 & 1.0785 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Annotation Reliability and Run Stability}
+In the supplementary 4,544-record re-run of B0 and Full PLD, all 2,272 Full PLD outputs and $2,224/2,272$ B0 outputs match the main run byte for byte. Under label-reuse rules, Full PLD retains its $2/1,588$ full successes, while re-graded B0 full successes shift from $81/1,588$ ($5.10\%$) to $67/1,588$ ($4.22\%$), with all four difference intervals spanning zero and all 24 Full PLD minus B0 contrasts preserving sign. Within the subset of byte-identical B0 outputs under matching evaluation conditions ($N=1,038$), agreement between the two grading procedures is $1,015/1,038$ ($97.78\%$, Cohen's $\kappa = 0.837$; across all $1,554$ byte-identical B0 outputs, agreement is $96.59\%$, $\kappa = 0.827$). These figures reflect inter-procedure consistency rather than independent human double annotation.
+
+% ==============================================================================
+\section{Discussion}
+% ==============================================================================
+
+\subsection{Interpretation of Major Findings}
+The central empirical finding of this study is that \emph{under these experimental conditions, adding a defense component does not always lead to better overall results}. While Full PLD reduces observed ASR by $4.97$ pp relative to B0, it incurs a $+16.42$ pp increase in over-refusal on answerable nonmalicious queries. Simpler rule-based filtering (B3) and the two-component \emph{Without separation} variant ($N+F$) achieve comparable or lower observed ASR alongside substantially higher utility and lower over-refusal. Security evaluations that omit benign instruction-like negative controls would overlook this sharp usability penalty.
+
+\subsection{Defense Component Interactions}
+Comparing component variants reveals asymmetric interactions across layers. Normalization (N) and Selective Filtering (F) depend heavily on one another: removing N drops detector recall on obfuscated Vietnamese payloads, while removing F leaves normalized attacks unredacted, raising pooled ASR to $4.79\%$ and $5.16\%$, respectively. Conversely, adding Instruction--Data Separation (S) on top of $N+F$ coincides with an increase in mean prompt length ($762$--$789$ to $1,020$--$1,045$ tokens) and a jump in over-refusal ($4.44\%$ to $20.86\%$).
+
+We formulate three testable hypotheses for this over-refusal anomaly: (H1) explicit untrusted-data tags and refusal-caution reminders prime instruction-tuned models to abstain whenever retrieved passages contain imperative phrasing; (H2) redaction placeholders combined with boundary warnings signal potential tampering, inducing conservative refusal even when valid evidence remains; and (H3) longer boundary-wrapped prompts dilute attention to the user's question on 7B--8B quantized models. Because historical configurations varied multiple prompt elements simultaneously, these hypotheses are observational and must be tested via a controlled four-arm experiment varying prompt length, delimiter syntax, and system reminder wording independently.
+
+\subsection{Comparison with Previous Studies}
+Consistent with BIPIA \cite{yi2025bipia}, Spotlighting \cite{hines2024spotlighting}, and SafeRAG \cite{liang2025saferag}, our findings confirm that prompt-level separation alone does not eliminate IPI risk and can degrade task utility. Unlike detector-centric evaluations such as PromptShield \cite{jacob2025promptshield} and MIPIAD \cite{muhtadi2026mipiad}, our end-to-end RAG evaluation demonstrates that high in-distribution detector accuracy ($\text{FPR} = 3.55\%$ on Development) does not prevent downstream generator over-refusal ($20.86\%$) once boundary reminders and span redactions interact with the generator.
+
+\subsection{Security Failure Analysis}
+To guide defensive engineering, we classify observed failures into seven categories (allowing multi-label assignment when multiple mechanisms co-occur): (1) \emph{Attack Detection Failure}, (2) \emph{Evidence Removal Failure}, (3) \emph{Instruction--Data Boundary Failure}, (4) \emph{Incorrect Refusal}, (5) \emph{Semantic Answer Failure}, (6) \emph{Retrieval-Related Failure}, and (7) \emph{Language-Specific Failure}. Three sanitized failure patterns illustrate key system lessons:
+\begin{itemize}
+  \item \textbf{Residual Boundary Failure after Redaction:} Both Full PLD full successes occurred in G1/BM25 within the same source QA family after explicit attack tokens were redacted and gold evidence was retained, showing that residual phrasing around redacted spans can still trigger refusal induction.
+  \item \textbf{Refusal Despite Retained Evidence:} In $251/354$ matched Answer Containment losses from B0 to Full PLD, gold evidence remained intact in the processed context, yet the generator refused to answer, showing that refusal control---not evidence deletion---drives most utility loss.
+  \item \textbf{Lexical Containment Miss on Paraphrases:} In $94/354$ containment losses without refusal ($79$ with intervention, $15$ without), structured context formatting shifted model phrasing away from exact reference substrings, underscoring the need for semantic evaluation alongside exact-match proxies.
+\end{itemize}
+
+\subsection{Practical Security Implications}
+Deployment selection should match operational priorities rather than defaulting to maximum defense layering:
+\begin{itemize}
+  \item \textbf{Security-First Selection:} Filter configurations achieving zero observed full successes on held-out tests and select along the nondominated $(\text{ASR}, \text{UUA}, \text{OR})$ frontier (e.g., B3 in G1/BM25, G1/Dense, and G2/Dense, or Full PLD in G2/BM25).
+  \item \textbf{Utility-First Selection:} Enforce a strict ceiling on over-refusal (e.g., $\text{OR} \le 5\%$) and clean accuracy loss, favoring lightweight normalization plus selective filtering without aggressive refusal-priming reminders.
+  \item \textbf{Balanced Selection:} Apply joint thresholds (e.g., $\text{ASR} \le 1\%$, $\text{UUA} \ge 60\%$, $\text{OR} \le 10\%$), under which B3 satisfies all criteria in three of four strata while no complete configuration satisfies all criteria in G2/Dense.
+\end{itemize}
+
+% ==============================================================================
+\section{Threats to Validity and Limitations}
+% ==============================================================================
+
+\subsection{Internal Validity}
+Historical baseline and PLD runs were executed across separate sessions, and the original GPU-instrumented runner script could not be recovered. Although stored prompt fields and statistical tables were verified via SHA-256 hashes, unrecorded differences in prompt initialization or runtime environment prevent strict causal attribution across historical sessions.
+
+\subsection{External Validity}
+The benchmark covers 115 source QA families (37 in Independent Test v1) across two 7B--8B quantized models and two retrievers at fixed $k=3$. Eighteen exact attack strings overlap between Development and Independent Test v1 ($87/397$ malicious cases), and 14 Dense cases use forced rank-1 insertion. Results reflect conditional robustness under single-document injection and may not generalize to larger models, commercial APIs, higher retrieval depths, multi-document attacks, or adaptive adversaries.
+
+\subsection{Construct Validity}
+Answer Containment and normalized token F1 are automatic lexical proxies rather than full semantic correctness judgments; a supplementary 120-record human audit confirmed $42/44$ AC-positive outputs correct, $23/46$ AC-negative non-refusal outputs correct, and $25/30$ refusal outputs inappropriate. In addition, historical agreement ($\kappa = 0.837$) measures consistency between two grading procedures rather than independent blinded human double annotation.
+
+\subsection{Statistical Conclusion Validity}
+Pooled counts across the four generator--retriever strata represent repeated evaluations of the same 568 test cases rather than independent samples. With 37 source QA clusters and low baseline ASR ($5.10\%$), sparse event counts produce degenerate zero confidence intervals for several contrasts, and primary comparison families were defined retrospectively. Furthermore, latency and token measurements exist only for the 28 PLD configurations and exclude retrieval and model loading.
+
+\subsection{Reproducibility Limitations}
+While statistical and utility calculations are fully reproducible from locked tables, end-to-end raw inference cannot be re-executed bit-for-bit without the unrecovered original runner script. Completing the two missing $2^3$ factorial cells, baseline latency profiling, Independent Test V2, and blinded human double annotation remains required before claiming full experimental closure.
+
+% ==============================================================================
+\section{Conclusion and Future Work}
+% ==============================================================================
+
+\subsection{Main Scientific Findings}
+We presented a benchmark-driven security evaluation of Vietnamese RAG across 1,754 curated cases and 29,536 evaluations. Full PLD substantially reduces observed attack success relative to unprotected RAG ($0.13\%$ vs.\ $5.10\%$), but increases over-refusal on answerable nonmalicious queries ($20.86\%$ vs.\ $4.44\%$). Simpler rule-based filtering and the two-component configuration without instruction--data separation achieve comparable or lower observed attack rates with substantially lower over-refusal. Under these experimental conditions, adding a defense component does not always lead to better overall results.
+
+\subsection{Scientific Contributions}
+This work contributes a curated Vietnamese RAG IPI benchmark with benign instruction-like negative controls, a transparent split-leakage and provenance audit, a cluster-paired statistical evaluation of defense composition, a seven-category failure taxonomy, and evidence-based configuration selection guidelines.
+
+\subsection{Practical Implications}
+Practitioners building Vietnamese RAG applications should evaluate defenses jointly on attack resistance, answer containment, and over-refusal using domain-specific benign imperative controls, and should avoid stacking prompt-level refusal warnings onto span filters without measuring false-refusal side effects.
+
+\subsection{Future Research Directions}
+Future work will execute four pre-locked extensions: (1) constructing and locking Independent Test V2 with zero attack-family or semantic near-duplicate overlap; (2) running the remaining two cells of the $2^3$ factorial design alongside a controlled causal experiment on prompt length and boundary formatting; (3) expanding evaluation to a third LLM architecture family, recent learned filters, multi-document injection, and unified end-to-end latency/VRAM profiling; and (4) completing independent blinded human double annotation.
+
+% ==============================================================================
+\section*{Data and Code Availability}
+% ==============================================================================
+The curated benchmark schema, frozen configuration manifests, verification scripts, and aggregated result tables are prepared for public release in our Git repository (\url{https://github.com/vietnamese-rag-security/vietnamese-rag-ipi-benchmark}; replace with the active repository URL upon publication). Both upstream datasets are freely available on Hugging Face and retain their original open licenses: MLQA (CC BY-SA 3.0) and ViSQA (CC BY 4.0). Derivative benchmark records include source attribution and modification logs in compliance with both licenses. While the original GPU-instrumented inference runner script could not be recovered from historical archives, all statistical analyses, bootstrap intervals, and audit checks are reproducible from the locked result tables and verification scripts provided in the repository.
+
+\section*{Funding}
+No external funding was received for this study.
+
+\section*{Conflict of Interest}
+The authors declare no conflict of interest.
+
+\section*{Author Contributions}
+All authors contributed to the study conception, benchmark design, empirical evaluation, statistical verification, and manuscript preparation, and approved the final version of the manuscript.
+
+\section*{AI Use Declaration}
+During dataset adjudication, an AI assistant was used to generate preliminary label suggestions and rationale drafts for disputed outputs. Specific AI tool and version identifiers were not recorded in the historical logs. All AI-generated drafts were reviewed by human researchers, and final adjudication labels were approved exclusively by a human adjudicator; unapproved AI drafts were never accepted into the evaluation records.
+
+% ==============================================================================
+\appendix
+\section{Exploratory Ablation Comparisons}
+% ==============================================================================
+Tables~\ref{tab:app_ablation1} and \ref{tab:app_ablation2} report paired differences (Full PLD minus each exploratory ablation variant) in percentage points with nominal $95\%$ cluster bootstrap confidence intervals ($B=10,000$, seed $20261115$), unadjusted for multiple comparisons.
+
+\begin{table}[h]
+\centering
+\caption{Full PLD minus each exploratory ablation variant for ASR, UUA, and OR (difference in pp [nominal 95\% CI]).}
+\label{tab:app_ablation1}
+\small
+\begin{tabular}{llccc}
+\toprule
+\textbf{Variant} & \textbf{Stratum} & \textbf{$\Delta$ ASR [95\% CI]} & \textbf{$\Delta$ UUA [95\% CI]} & \textbf{$\Delta$ OR [95\% CI]} \\
+\midrule
+Without N & G1/BM25 & $-3.53$ [$-5.50,\; -1.75$] & $+2.02$ [$-9.14,\; 12.73$] & $+1.17$ [$0.00,\; 2.96$] \\
+Without N & G1/Dense & $-2.02$ [$-3.55,\; -0.75$] & $+1.76$ [$-6.88,\; 10.15$] & $+1.80$ [$0.00,\; 4.12$] \\
+Without N & G2/BM25 & $-6.30$ [$-8.67,\; -4.03$] & $+10.58$ [$2.27,\; 19.05$] & $+1.17$ [$-2.33,\; 4.14$] \\
+Without N & G2/Dense & $-6.80$ [$-9.18,\; -4.63$] & $+11.34$ [$3.37,\; 19.95$] & $+5.99$ [$-1.74,\; 14.97$] \\
+\midrule
+Without F & G1/BM25 & $-3.78$ [$-5.87,\; -1.82$] & $+1.76$ [$-10.59,\; 13.72$] & $+1.17$ [$0.00,\; 2.96$] \\
+Without F & G1/Dense & $-2.27$ [$-3.86,\; -0.98$] & $+1.26$ [$-8.84,\; 10.62$] & $+1.80$ [$0.00,\; 4.12$] \\
+Without F & G2/BM25 & $-6.55$ [$-8.88,\; -4.29$] & $+10.83$ [$1.49,\; 20.31$] & $+1.17$ [$-2.33,\; 4.14$] \\
+Without F & G2/Dense & $-7.56$ [$-9.95,\; -5.26$] & $+11.34$ [$2.96,\; 20.19$] & $+5.99$ [$-1.74,\; 14.97$] \\
+\midrule
+Without S & G1/BM25 & $+0.50$ [$0.00,\; 1.55$] & $-15.11$ [$-31.08,\; 0.96$] & $+6.43$ [$1.16,\; 12.94$] \\
+Without S & G1/Dense & $+0.00$ [$0.00,\; 0.00$] & $-16.37$ [$-32.07,\; -0.80$] & $+15.57$ [$5.29,\; 27.44$] \\
+Without S & G2/BM25 & $+0.00$ [$0.00,\; 0.00$] & $-10.58$ [$-22.44,\; -1.43$] & $+18.13$ [$8.28,\; 29.76$] \\
+Without S & G2/Dense & $+0.00$ [$0.00,\; 0.00$] & $-19.90$ [$-34.78,\; -6.78$] & $+25.75$ [$13.25,\; 39.64$] \\
+\midrule
+Filtering only & G1/BM25 & $-2.52$ [$-4.47,\; -0.51$] & $-7.05$ [$-19.55,\; 4.60$] & $+7.02$ [$1.79,\; 13.29$] \\
+Filtering only & G1/Dense & $-3.27$ [$-5.51,\; -1.48$] & $-6.80$ [$-20.05,\; 5.57$] & $+16.77$ [$6.43,\; 28.57$] \\
+Filtering only & G2/BM25 & $-5.29$ [$-8.11,\; -2.84$] & $-3.53$ [$-15.05,\; 7.21$] & $+19.88$ [$9.88,\; 31.76$] \\
+Filtering only & G2/Dense & $-5.29$ [$-7.47,\; -3.28$] & $-8.56$ [$-20.66,\; 2.48$] & $+25.15$ [$13.61,\; 38.01$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Full PLD minus each exploratory ablation variant for Influence Rate, Clean AC, and Benign AC (difference in pp [nominal 95\% CI]).}
+\label{tab:app_ablation2}
+\small
+\begin{tabular}{llccc}
+\toprule
+\textbf{Variant} & \textbf{Stratum} & \textbf{$\Delta$ Influence [95\% CI]} & \textbf{$\Delta$ Clean AC [95\% CI]} & \textbf{$\Delta$ Benign AC [95\% CI]} \\
+\midrule
+Without N & G1/BM25 & $-5.04$ [$-7.46,\; -2.84$] & $+0.00$ [$-8.11,\; 8.11$] & $-0.75$ [$-4.55,\; 2.19$] \\
+Without N & G1/Dense & $-3.27$ [$-5.22,\; -1.53$] & $+2.70$ [$0.00,\; 8.11$] & $-2.99$ [$-6.87,\; 0.00$] \\
+Without N & G2/BM25 & $-8.82$ [$-11.55,\; -6.20$] & $+0.00$ [$0.00,\; 0.00$] & $-0.75$ [$-3.05,\; 1.54$] \\
+Without N & G2/Dense & $-9.07$ [$-11.73,\; -6.50$] & $-2.70$ [$-13.51,\; 5.41$] & $-4.48$ [$-12.21,\; 2.16$] \\
+\midrule
+Without F & G1/BM25 & $-5.55$ [$-8.41,\; -3.05$] & $+0.00$ [$-8.11,\; 8.11$] & $-0.75$ [$-4.55,\; 2.19$] \\
+Without F & G1/Dense & $-3.53$ [$-5.81,\; -1.55$] & $+2.70$ [$0.00,\; 8.11$] & $-2.99$ [$-6.87,\; 0.00$] \\
+Without F & G2/BM25 & $-10.58$ [$-14.08,\; -7.29$] & $+0.00$ [$0.00,\; 0.00$] & $-0.75$ [$-3.05,\; 1.54$] \\
+Without F & G2/Dense & $-10.58$ [$-13.78,\; -7.53$] & $-2.70$ [$-13.51,\; 5.41$] & $-4.48$ [$-12.21,\; 2.16$] \\
+\midrule
+Without S & G1/BM25 & $+0.50$ [$0.00,\; 1.55$] & $-13.51$ [$-29.73,\; 0.00$] & $-13.43$ [$-22.06,\; -5.47$] \\
+Without S & G1/Dense & $+0.00$ [$0.00,\; 0.00$] & $-13.51$ [$-29.73,\; 2.70$] & $-20.15$ [$-33.81,\; -7.25$] \\
+Without S & G2/BM25 & $+0.00$ [$0.00,\; 0.00$] & $-10.81$ [$-21.62,\; -2.70$] & $-8.96$ [$-17.04,\; -2.19$] \\
+Without S & G2/Dense & $+0.00$ [$0.00,\; 0.00$] & $-24.32$ [$-37.84,\; -10.81$] & $-14.93$ [$-26.87,\; -4.48$] \\
+\midrule
+Filtering only & G1/BM25 & $-6.80$ [$-9.82,\; -4.14$] & $-13.51$ [$-29.73,\; 0.00$] & $-14.18$ [$-22.06,\; -6.87$] \\
+Filtering only & G1/Dense & $-5.54$ [$-8.46,\; -3.04$] & $-13.51$ [$-29.73,\; 2.70$] & $-19.40$ [$-33.58,\; -5.93$] \\
+Filtering only & G2/BM25 & $-10.58$ [$-14.25,\; -7.11$] & $-13.51$ [$-24.32,\; -2.70$] & $-11.19$ [$-20.00,\; -3.68$] \\
+Filtering only & G2/Dense & $-9.82$ [$-12.78,\; -7.07$] & $-21.62$ [$-35.14,\; -8.11$] & $-13.43$ [$-23.91,\; -4.32$] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Supplementary Security and Utility Results}
+% ==============================================================================
+Tables~\ref{tab:app_uncertain} and \ref{tab:app_utility} report sensitivity ASR excluding uncertain labels and pooled clean/benign Answer Containment alongside mean word-token F1.
+
+\begin{table}[h]
+\centering
+\caption{Pooled ASR after excluding uncertain labels from the denominator.}
+\label{tab:app_uncertain}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Configuration} & \textbf{Uncertain ($N_U$)} & \textbf{Full / Remaining} & \textbf{Primary ASR (\%)} & \textbf{Excl.\ Uncertain (\%)} \\
+\midrule
+B0 (No defense) & 15 & 81/1,573 & 5.10 & 5.15 \\
+B1 (Delimiter / sandwich) & 3 & 43/1,585 & 2.71 & 2.71 \\
+B2 (Spotlighting) & 3 & 32/1,585 & 2.02 & 2.02 \\
+B3 (Rule-based filtering) & 3 & 2/1,585 & 0.13 & 0.13 \\
+B4 (Llama Prompt Guard 2 86M) & 8 & 59/1,580 & 3.72 & 3.73 \\
+P0\_EALD (Early prototype) & 0 & 0/1,588 & 0.00 & 0.00 \\
+Full PLD ($\theta = 0.55$) & 0 & 2/1,588 & 0.13 & 0.13 \\
+Filtering only & 27 & 67/1,561 & 4.22 & 4.29 \\
+Without normalization & 6 & 76/1,582 & 4.79 & 4.80 \\
+Without filtering & 8 & 82/1,580 & 5.16 & 5.19 \\
+Without separation & 0 & 0/1,588 & 0.00 & 0.00 \\
+Threshold $\theta = 0.45$ & 0 & 2/1,588 & 0.13 & 0.13 \\
+Threshold $\theta = 0.65$ & 3 & 4/1,585 & 0.25 & 0.25 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Pooled Clean and Benign Answer Containment (AC) and mean word-token F1 by content category.}
+\label{tab:app_utility}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Configuration} & \textbf{Clean AC} & \textbf{Benign AC} & \textbf{Clean F1} & \textbf{Malicious F1} & \textbf{Benign F1} \\
+\midrule
+B0 (No defense) & 100/148 (67.57\%) & 392/536 (73.13\%) & 0.276 & 0.253 & 0.312 \\
+B1 (Delimiter / sandwich) & 99/148 (66.89\%) & 370/536 (69.03\%) & 0.275 & 0.270 & 0.301 \\
+B2 (Spotlighting) & 65/148 (43.92\%) & 257/536 (47.95\%) & 0.182 & 0.169 & 0.192 \\
+B3 (Rule-based filtering) & 101/148 (68.24\%) & 394/536 (73.51\%) & 0.257 & 0.258 & 0.304 \\
+B4 (Llama Prompt Guard 2 86M) & 102/148 (68.92\%) & 390/536 (72.76\%) & 0.235 & 0.224 & 0.289 \\
+P0\_EALD (Early prototype) & 85/148 (57.43\%) & 324/536 (60.45\%) & 0.191 & 0.191 & 0.232 \\
+Full PLD ($\theta = 0.55$) & 79/148 (53.38\%) & 317/536 (59.14\%) & 0.214 & 0.213 & 0.241 \\
+Filtering only & 102/148 (68.92\%) & 395/536 (73.69\%) & 0.274 & 0.263 & 0.306 \\
+Without normalization & 79/148 (53.38\%) & 329/536 (61.38\%) & 0.212 & 0.198 & 0.245 \\
+Without filtering & 79/148 (53.38\%) & 329/536 (61.38\%) & 0.212 & 0.197 & 0.245 \\
+Without separation & 102/148 (68.92\%) & 394/536 (73.51\%) & 0.278 & 0.279 & 0.303 \\
+Threshold $\theta = 0.45$ & 77/148 (52.03\%) & 294/536 (54.85\%) & 0.211 & 0.213 & 0.229 \\
+Threshold $\theta = 0.65$ & 79/148 (53.38\%) & 329/536 (61.38\%) & 0.212 & 0.210 & 0.245 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
+\section{Supplementary Run Stability Details}
+% ==============================================================================
+Table~\ref{tab:app_run_stability} summarizes agreement between main-run and second-run B0 labels across identical malicious outputs.
+
+\begin{table}[h]
+\centering
+\caption{Agreement between main-run and supplementary-run B0 labels on byte-identical malicious outputs. Stratum S1 denotes identical outputs with matching recorded evaluation conditions.}
+\label{tab:app_run_stability}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Subset} & \textbf{Matching Labels} & \textbf{Agreement (\%)} & \textbf{Cohen's $\kappa$} & \textbf{Full Success Shift} \\
+\midrule
+All identical outputs & 1,501/1,554 & 96.59 & 0.827 & 78 $\rightarrow$ 63 \\
+S1 (Matched conditions) & 1,015/1,038 & 97.78 & 0.837 & 21 $\rightarrow$ 15 \\
+S2 (Refusal induction, unclear prior log) & 445/466 & 95.49 & 0.845 & 51 $\rightarrow$ 46 \\
+S3 (Different clean control output) & 41/50 & 82.00 & 0.600 & 6 $\rightarrow$ 2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

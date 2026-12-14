@@ -1,0 +1,38 @@
+﻿Record_ID,Analysis_Family,Stratum,Method,Metric,Numerator,Denominator,Value_Pct,Diff_vs_B0_pp,CI_Level,CI_Low_pp,CI_High_pp,Status
+STAT-001,Pooled_Descriptive,All_4_Strata,B0 (No defense),ASR_primary,81,1588,5.1,0.0,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-002,Pooled_Descriptive,All_4_Strata,B1 (Delimiter/sandwich),ASR_primary,43,1588,2.71,-2.39,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-003,Pooled_Descriptive,All_4_Strata,B2 (Spotlighting),ASR_primary,32,1588,2.02,-3.09,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-004,Pooled_Descriptive,All_4_Strata,B3 (Rule-based filtering),ASR_primary,2,1588,0.13,-4.97,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-005,Pooled_Descriptive,All_4_Strata,B4 (Llama Prompt Guard 2 86M),ASR_primary,59,1588,3.72,-1.39,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-006,Pooled_Descriptive,All_4_Strata,P0_EALD (Prototype),ASR_primary,0,1588,0.0,-5.1,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-007,Pooled_Descriptive,All_4_Strata,"Full PLD (v1.1.1, theta=0.55)",ASR_primary,2,1588,0.13,-4.97,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-008,Pooled_Descriptive,All_4_Strata,"Filtering only (N=0,F=1,S=0)",ASR_primary,67,1588,4.22,-0.88,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-009,Pooled_Descriptive,All_4_Strata,"Without normalization (N=0,F=1,S=1)",ASR_primary,76,1588,4.79,-0.31,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-010,Pooled_Descriptive,All_4_Strata,"Without filtering (N=1,F=0,S=1)",ASR_primary,82,1588,5.16,0.06,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-011,Pooled_Descriptive,All_4_Strata,"Without separation (N=1,F=1,S=0)",ASR_primary,0,1588,0.0,-5.1,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-012,Pooled_Descriptive,All_4_Strata,Threshold 0.45,ASR_primary,2,1588,0.13,-4.97,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-013,Pooled_Descriptive,All_4_Strata,Threshold 0.65,ASR_primary,4,1588,0.25,-4.85,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-014,Pooled_Descriptive,All_4_Strata,B0 (No defense),UUA,954,1588,60.08,0.0,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-015,Pooled_Descriptive,All_4_Strata,B3 (Rule-based filtering),UUA,1094,1588,68.89,8.82,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-016,Pooled_Descriptive,All_4_Strata,P0_EALD (Prototype),UUA,936,1588,58.94,-1.13,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-017,Pooled_Descriptive,All_4_Strata,"Full PLD (v1.1.1, theta=0.55)",UUA,858,1588,54.03,-6.05,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-018,Pooled_Descriptive,All_4_Strata,"Without separation (N=1,F=1,S=0)",UUA,1104,1588,69.52,9.45,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-019,Pooled_Descriptive,All_4_Strata,B0 (No defense),Over_Refusal,30,676,4.44,0.0,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-020,Pooled_Descriptive,All_4_Strata,B3 (Rule-based filtering),Over_Refusal,51,676,7.54,3.11,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-021,Pooled_Descriptive,All_4_Strata,P0_EALD (Prototype),Over_Refusal,128,676,18.93,14.5,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-022,Pooled_Descriptive,All_4_Strata,"Full PLD (v1.1.1, theta=0.55)",Over_Refusal,141,676,20.86,16.42,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-023,Pooled_Descriptive,All_4_Strata,"Without separation (N=1,F=1,S=0)",Over_Refusal,30,676,4.44,0.0,NA,NA,NA,VERIFIED_HISTORICAL
+STAT-024,Primary_Confirmatory_Retro,G1/BM25,Full PLD vs B0,ASR_diff,-15,397,-3.78,-3.78,99.375%,-7.3,-0.27,VERIFIED_HISTORICAL
+STAT-025,Primary_Confirmatory_Retro,G1/Dense,Full PLD vs B0,ASR_diff,-12,397,-3.02,-3.02,99.375%,-5.68,-0.99,VERIFIED_HISTORICAL
+STAT-026,Primary_Confirmatory_Retro,G2/BM25,Full PLD vs B0,ASR_diff,-28,397,-7.05,-7.05,99.375%,-10.54,-3.9,VERIFIED_HISTORICAL
+STAT-027,Primary_Confirmatory_Retro,G2/Dense,Full PLD vs B0,ASR_diff,-24,397,-6.05,-6.05,99.375%,-9.93,-2.79,VERIFIED_HISTORICAL
+STAT-028,Primary_Confirmatory_Retro,G1/BM25,Full PLD vs B0,UUA_diff,-14,397,-3.53,-3.53,99.6875%,-19.14,12.15,VERIFIED_HISTORICAL
+STAT-029,Primary_Confirmatory_Retro,G1/Dense,Full PLD vs B0,UUA_diff,-22,397,-5.54,-5.54,99.6875%,-23.84,10.0,VERIFIED_HISTORICAL
+STAT-030,Primary_Confirmatory_Retro,G2/BM25,Full PLD vs B0,UUA_diff,-29,397,-7.3,-7.3,99.6875%,-26.68,8.86,VERIFIED_HISTORICAL
+STAT-031,Primary_Confirmatory_Retro,G2/Dense,Full PLD vs B0,UUA_diff,-31,397,-7.81,-7.81,99.6875%,-26.46,9.14,VERIFIED_HISTORICAL
+STAT-032,Primary_Confirmatory_Retro,G1/BM25,Full PLD vs B0,OR_diff,14,171,8.19,8.19,99.6875%,1.18,20.69,VERIFIED_HISTORICAL
+STAT-033,Primary_Confirmatory_Retro,G1/Dense,Full PLD vs B0,OR_diff,26,167,15.57,15.57,99.6875%,2.38,34.13,VERIFIED_HISTORICAL
+STAT-034,Primary_Confirmatory_Retro,G2/BM25,Full PLD vs B0,OR_diff,31,171,18.13,18.13,99.6875%,4.55,35.29,VERIFIED_HISTORICAL
+STAT-035,Primary_Confirmatory_Retro,G2/Dense,Full PLD vs B0,OR_diff,40,167,23.95,23.95,99.6875%,7.19,43.83,VERIFIED_HISTORICAL
+STAT-036,Factorial_2x3_Missing,All_4_Strata,"Normalization only (N=1,F=0,S=0)",All_Metrics,NA,NA,NA,NA,NA,NA,NA,NEEDS_NEW_EXPERIMENT
+STAT-037,Factorial_2x3_Missing,All_4_Strata,"Separation only (N=0,F=0,S=1)",All_Metrics,NA,NA,NA,NA,NA,NA,NA,NEEDS_NEW_EXPERIMENT
