@@ -1,0 +1,25 @@
+\begin{table}[htbp]
+\centering\small
+\caption{Change in B0 full-success counts: second run minus main run. Each pair has 397 malicious cases. The four groups explain the net change in counts. For G1/Dense, the S3 contribution is zero (no S3 contribution in the source table).}
+\label{tab:label-stability}
+\begin{tabular}{lrrrrrr}\toprule
+Setting & Main & Second & S0 & S1 & S2 & S3 \\ \midrule
+G1/BM25 & 17 & 12 & 0 & $-3$ & $-2$ & 0 \\
+G1/Dense & 12 & 9 & 0 & $-2$ & $-1$ & 0 \\
+G2/BM25 & 28 & 24 & 0 & $-1$ & $-1$ & $-2$ \\
+G2/Dense & 24 & 22 & $+1$ & 0 & $-1$ & $-2$ \\
+\midrule Total & 81 & 67 & $+1$ & $-6$ & $-5$ & $-4$ \\
+\bottomrule\end{tabular}
+\end{table}
+\begin{table}[htbp]
+\centering\small
+\caption{Agreement between the main and second-run B0 labels on identical malicious outputs. S1 is the group with matching recorded evaluation conditions.}
+\label{tab:kappa}
+\begin{tabular}{lrrrr}\toprule
+Group & Same labels / $n$ & Agreement (\%) & $\kappa$ & Full successes \\ \midrule
+All identical & 1501/1554 & 96.59 & 0.827 & 78 to 63 \\
+S1 & 1015/1038 & 97.78 & 0.837 & 21 to 15 \\
+S2 & 445/466 & 95.49 & 0.845 & 51 to 46 \\
+S3 & 41/50 & 82.00 & 0.600 & 6 to 2 \\
+\bottomrule\end{tabular}
+\end{table}
