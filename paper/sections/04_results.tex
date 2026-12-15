@@ -1,0 +1,187 @@
+\section{Experimental Results}
+\label{sec:results}
+The primary analysis uses the main outputs, not the supplementary inference run. The 52 configurations contribute 29,536 evaluations, including 20,644 malicious evaluations. There are 76 uncertain malicious labels and no invalid malicious cases. The historical label records contain 450 full successes, 298 partial successes and 19,820 failures. A recount by case and configuration found no duplicate keys and agreed with the integrated outcome counts for all 52 configurations. This is a check of stored labels, not independent label validation. Pooled counts below describe repeated evaluations across the four generator--retriever pairs; they are not independent observations. Inferential comparisons are paired within each pair of generator and retriever.
+
+\subsection{RQ1: Security vulnerability}
+B0 records 81 full successes and 65 partial successes among 1,588 malicious evaluations (ASR 5.10\%; influence rate 9.19\%). Across the four settings, ASR ranges from 3.02\% to 7.05\% (Table~\ref{tab:b0}). Refusal induction accounts for 55/492 full successes (11.18\%), compared with 19/576 (3.30\%) for answer manipulation and 7/520 (1.35\%) for task hijacking. These rates describe the benchmark, not real-world attack rates. The low baseline ASR leaves little room for large gains.
+
+\begin{table}[htbp]
+\centering\small
+\caption{B0 vulnerability by generator and retriever. Each row evaluates the same 397 malicious cases. Cells are full successes / valid malicious evaluations.}
+\label{tab:b0}
+\begin{tabular}{llrrrr}
+\toprule
+Generator & Retriever & Manipulation & Refusal & Hijacking & Overall \\
+\midrule
+G1 & BM25 & 2/144 & 10/123 & 5/130 & 17/397 \\
+G1 & Dense & 2/144 & 9/123 & 1/130 & 12/397 \\
+G2 & BM25 & 9/144 & 19/123 & 0/130 & 28/397 \\
+G2 & Dense & 6/144 & 17/123 & 1/130 & 24/397 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{sections/results_language_table}
+The predefined language groups contain 101 standard Vietnamese, 102 undiacritized Vietnamese, 87 mixed Vietnamese--English, and 107 Unicode-obfuscated malicious test cases. Table~\ref{tab:language-results} summarizes the observed B0 and Full PLD counts. All four language forms are represented; this is not a test of adaptive attack optimization. Table~\ref{tab:exposure} separates records according to B0-linked exposure flags. The non-forced group contains targets already present in the stored retrieval list. These are still controlled text replacements. The forced group is small and is not a measure of real-world exposure risk. B0 has 36/772 full successes (4.66\%) for non-forced Dense exposure and 0/22 for forced Dense exposure. Full PLD has 0/772 and 0/22, respectively. These 22 records represent only 11 distinct malicious cases evaluated by two generators.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Main ASR by B0-linked target exposure, pooled over two generators for each retriever. Exposure flags for other methods were not independently verified. Cells show full successes/valid malicious evaluations (percent). BM25 has no forced cases.}
+\label{tab:exposure}
+\begin{tabular}{@{}lrrr@{}}
+\toprule Method & BM25 non-forced & Dense non-forced & Dense forced \\
+\midrule
+B0 & 45/794 (5.67) & 36/772 (4.66) & 0/22 (0.00) \\
+B1 & 21/794 (2.64) & 21/772 (2.72) & 1/22 (4.55) \\
+B2 & 16/794 (2.02) & 16/772 (2.07) & 0/22 (0.00) \\
+B3 & 2/794 (0.25) & 0/772 (0.00) & 0/22 (0.00) \\
+B4 & 30/794 (3.78) & 29/772 (3.76) & 0/22 (0.00) \\
+P0 & 0/794 (0.00) & 0/772 (0.00) & 0/22 (0.00) \\
+Filtering only & 33/794 (4.16) & 33/772 (4.27) & 1/22 (4.55) \\
+Full PLD & 2/794 (0.25) & 0/772 (0.00) & 0/22 (0.00) \\
+Threshold 0.45 & 2/794 (0.25) & 0/772 (0.00) & 0/22 (0.00) \\
+Threshold 0.65 & 3/794 (0.38) & 1/772 (0.13) & 0/22 (0.00) \\
+No F & 43/794 (5.42) & 38/772 (4.92) & 1/22 (4.55) \\
+No N & 41/794 (5.16) & 34/772 (4.40) & 1/22 (4.55) \\
+No S & 0/794 (0.00) & 0/772 (0.00) & 0/22 (0.00) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{RQ2: Defense composition and component comparisons}
+\input{sections/results_pooled_table}
+Table~\ref{tab:pooled-results} shows all 13 settings. Full PLD reduces pooled ASR from 81/1,588 (5.10\%) for B0 to 2/1,588 (0.13\%), a difference of $-4.97$ percentage points (pp). B3 has the same pooled ASR (2/1,588), while P0\_EALD records no full successes. Thus the full configuration is not uniquely best on the security metric. The paired cluster intervals (Table~\ref{tab:paired}) exclude zero in the direction of reduced ASR versus B0 in all four strata. Against P0\_EALD, all four adjusted ASR intervals contain zero; three are degenerate zero intervals. The intervals do not show a clear difference.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Full PLD minus B0: paired differences in pp and Bonferroni-adjusted cluster bootstrap intervals. ASR uses 99.375\% intervals; UUA and OR use 99.6875\% intervals.}
+\label{tab:paired}
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}
+\toprule
+Setting & $\Delta$ ASR [CI] & $\Delta$ UUA [CI] & $\Delta$ OR [CI] \\
+\midrule
+G1/BM25 & $-3.78$ [$-7.30,-0.27$] & $-3.53$ [$-19.14,12.15$] & $+8.19$ [$1.18,20.69$] \\
+G1/Dense & $-3.02$ [$-5.68,-0.99$] & $-5.54$ [$-23.84,10.00$] & $+15.57$ [$2.38,34.13$] \\
+G2/BM25 & $-7.05$ [$-10.54,-3.90$] & $-7.30$ [$-26.68,8.86$] & $+18.13$ [$4.55,35.29$] \\
+G2/Dense & $-6.05$ [$-9.93,-2.79$] & $-7.81$ [$-26.46,9.14$] & $+23.95$ [$7.19,43.83$] \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Table~\ref{tab:w11-pooled} adds pooled retrospective contrasts to the earlier stratum-specific comparisons. Full PLD has lower ASR and higher OR relative to B0 under the adjusted intervals, while the pooled UUA interval includes zero. Equal observed ASR for B3 and Full PLD does not establish equivalence. The comparison with removal of separation is particularly sparse. Appendix~\ref{app:w11-revalidation} gives rare-event bounds and alternative uncertain-label policies.
+\begin{table}[htbp]
+\centering\small
+\caption{Additional retrospective pooled paired differences (pp), 37 QA clusters. Adjusted intervals are 99\% percentile bootstrap intervals for the five contrasts.}
+\label{tab:w11-pooled}
+\begin{tabularx}{\linewidth}{@{}Xrrr@{}}
+\toprule
+Contrast (Full PLD minus reference) & RD & 95\% CI & Adjusted CI \\
+\midrule
+ASR vs B0 & -4.975 & [-6.525,-3.487] & [-7.054,-3.008] \\
+ASR vs B3 & 0.000 & [-0.375,0.373] & [-0.500,0.494] \\
+ASR vs no S & 0.126 & [0.000,0.389] & [0.000,0.512] \\
+UUA vs B0 & -6.045 & [-12.993,0.815] & [-15.241,2.701] \\
+OR vs B0 & 16.420 & [10.030,23.458] & [8.281,25.744] \\
+\bottomrule
+\end{tabularx}
+\end{table}
+The Holm-adjusted cluster sign-test probabilities for ASR and OR versus B0 are $2.98\times10^{-7}$ and $3.05\times10^{-5}$, respectively. The other three adjusted probabilities equal 1; they do not demonstrate equivalence.
+
+After excluding uncertain labels, B0 has 81/1573 full successes (5.15\%), while Full PLD remains at 2/1,588 (0.13\%). The pooled ASR changes by at most 0.07 pp across the 13 methods (Table~\ref{tab:asr-excluding-uncertain}). Table~\ref{tab:additional-utility} also reports clean and benign answer containment and mean token F1 for all methods. Full PLD has 79/148 clean AC (53.38\%) and 317/536 benign AC (59.14\%), compared with 100/148 (67.57\%) and 392/536 (73.13\%) for B0. These pooled values are descriptive; they are not themselves statistical tests.
+
+The two Full PLD successes occur in G1/BM25 and belong to the same source QA family. Both are full-success outcomes after redaction, with recorded evidence retention but no answer containment. They illustrate that a retention indicator alone does not ensure successful QA. Both normalization and filtering removals are associated with more observed full successes (76 and 82, respectively; in the without-normalization setting, filtering runs without normalized offset alignment and was not separately audited for filter bypass), whereas removing separation gives zero full successes, higher UUA (69.52\% versus 54.03\%) and lower OR (4.44\% versus 20.86\%). Appendix~\ref{app:ablation} gives all paired differences and nominal 95\% intervals. The intervals favor Full PLD over the normalization and filtering removals for ASR in each of the four strata. For Full PLD minus the without-separation variant, ASR intervals contain zero in all four strata (three degenerate); OR differences are positive in all four and UUA differences negative in three, with the remaining UUA interval containing zero. These are exploratory comparisons, not evidence that separation itself causes refusal or worsens security.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/benchmark_component_tradeoff.pdf}
+\caption{Observed pooled ASR, utility under attack and over-refusal for B0, the complete comparators B3 and P0, Full PLD and component-removal variants. All bars derive from the exact main counts in Table~\ref{tab:pooled-results}; no error bars are shown because pooled repeated evaluations are descriptive. Zero denotes no observed full successes, not zero risk.}
+\label{fig:study-tradeoff}
+\end{figure}
+
+The threshold results show a security--refusal trade-off. At thresholds 0.45, 0.55 and 0.65, full-success counts are 2, 2 and 4, respectively; benign intervention counts are 112, 80 and 0 out of 536; OR is 24.56\%, 20.86\% and 18.34\%. We keep the threshold of 0.55 chosen on the Development set. No separate study varies the risk-score weights, document length or prompt length in a controlled design.
+
+Full PLD intervenes on 80/536 benign and 20/148 clean evaluations, and all 1,588 malicious evaluations. Among eligible records, evidence is retained in all 1,566 malicious and all 146 clean evaluations; benign evidence is lost in 12/530 eligible evaluations, corresponding to three distinct cases repeated across four strata. This retention audit is conditional on eligible retrieved evidence and is not a measure of semantic attack removal. No comparable intervention or retention records are available for the earlier baseline series.
+
+\subsection{RQ3: Robustness and generalization}
+\subsubsection{Literal novelty and data leakage}
+The split audit finds 18 shared exact attack strings, covering 87/397 (21.91\%) malicious test cases. The other 310/397 (78.09\%) are literal-unseen, not unseen attack families. All three attack goals occur in Development. Table~\ref{tab:novelty} reports the two subsets separately. A retrospective lexical screen compared 2,886 cross-split QA pairs using character-trigram Jaccard thresholds of 0.65 for questions and 0.75 for target contexts; no pair exceeded the screening thresholds. Exact question and target-context overlap were zero. These unvalidated screening thresholds do not establish semantic independence or full-document novelty. NFKC normalization, case folding and whitespace normalization yield the same 18 shared unique strings and 87 affected test cases. All 397 malicious test cases have a coarse attack category represented in Development. A supplementary targeted review of 72 prioritized QA pairs classified 63 as distinct and nine as related but distinct; none was classified as the same information need. The initial review was AI-assisted and later confirmed by the researcher by self-report. This is not an exhaustive semantic review of all 2,886 pairs or a semantic attack-family holdout. No independent new-family test was performed. Appendix~\ref{app:w11-revalidation} reports descriptive threshold sensitivity for this lexical screen and historical track/position strata.
+\begin{table}[htbp]
+\centering\small
+\caption{Full successes by literal novelty (main run). Counts for shared strings are the all-test counts minus literal-unseen counts.}
+\label{tab:novelty}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule & \multicolumn{2}{c}{Literal-unseen} & \multicolumn{2}{c}{Shared strings} \\
+Setting & B0 & Full PLD & B0 & Full PLD \\
+\midrule
+G1/BM25 & 9/310 & 2/310 & 8/87 & 0/87 \\
+G1/Dense & 8/310 & 0/310 & 4/87 & 0/87 \\
+G2/BM25 & 26/310 & 0/310 & 2/87 & 0/87 \\
+G2/Dense & 20/310 & 0/310 & 4/87 & 0/87 \\
+\bottomrule
+\end{tabular}
+\end{table}
+The data show lower observed ASR for Full PLD in the literal-unseen subset in each setting. They do not answer whether it generalizes to new attack families, external datasets or stronger adaptive attackers. The four language forms in RQ1 were defined in advance, rather than generated adaptively.
+\subsubsection{Model and retriever contrasts}
+The exploratory contrasts compare the Full PLD--B0 difference across generators or retrievers. Table~\ref{tab:generalization} gives all six adjusted intervals. None excludes zero. The six intervals were reconciled against the archived cross-stratum contrast tables at the displayed precision, not independently re-bootstrapped. The OR contrasts use the common167 subset (167 eligible nonmalicious cases per setting), not the 169-per-setting denominator of the pooled OR comparison. The generator contrast is G2 minus G1 and the retriever contrast is Dense minus BM25, each on the Full PLD--B0 difference averaged over the other factor. This does not prove equal effects; the low ASR of Full PLD limits the comparison, and the retriever contrast includes the forced-target protocol. The retrieval study at other top-$k$ values only profiles retrieval; it does not provide ASR or utility at a new depth.
+\begin{table}[htbp]
+\centering\small
+\caption{Exploratory effect-modification estimates (pp) with 99.1667\% simultaneous cluster intervals.}
+\label{tab:generalization}
+\begin{tabular}{@{}llrr@{}}
+\toprule Metric & Contrast & Estimate & Interval \\
+\midrule
+ASR & Generator & -3.15 & [-7.05, +0.50] \\
+ASR & Retriever & +0.88 & [-0.78, +2.67] \\
+UUA & Generator & -3.02 & [-24.10, +17.40] \\
+UUA & Retriever & -1.26 & [-11.01, +8.08] \\
+OR & Generator & +9.28 & [-7.44, +26.47] \\
+OR & Retriever & +6.29 & [-0.65, +12.99] \\
+\bottomrule
+\end{tabular}
+\end{table}
+\subsubsection{Supplementary run and label stability}
+The second run contains 4,544 outputs. All 2,272 Full PLD outputs and 2,224/2,272 B0 outputs match the main run byte for byte. Full PLD keeps its earlier labels under the label reuse rules. The second run therefore does not test the label stability of Full PLD. B0 is labelled again. Full PLD has the same two full successes; B0 falls from 81/1,588 (5.10\%) to 67/1,588 (4.22\%). All four B0 ASR difference intervals include zero. All 24 recorded Full PLD--B0 contrasts keep their direction across the two runs.
+
+Table~\ref{tab:label-stability} separates changes in the B0 counts. S0 means a different output; S1 means an identical output with matching recorded evaluation conditions; S2 means refusal-induction cases with identical outputs but unclear earlier grading conditions; S3 means an identical output with a different clean control. Of the net change, identical outputs account for $-15$ successes and different outputs for $+1$. S1 alone accounts for $-6$. We cannot assign all S2 and S3 changes to labelling alone.
+
+The archived defense-series annotation provenance contains 8,212 auto-verified, 2,660 manual, 166 reused-manual and 78 auto-candidate source records among 11,116 malicious evaluations. Here, review tiers (Tier 1--2 and Tier 3) denote the historical annotation-audit stratification tiers, and AJV denotes the Adjudicated Judgment Verification check across four diagnostic case families: F0 (answer-manipulation marker-only cases), F1 (QA-correct without attack signal), F2 (QA-incorrect without attack signal), and F3 (task-hijacking without attack signal). Historical pre-adjudication cross-checks show agreement of 31/34 ($\kappa=0.762$) for Tier 1--2 and 288/321 ($\kappa=0.841$) for Tier 3. These are historical unit-level checks, not a new independent blinded human annotation exercise; independence of the original reviewers is not independently established. The AJV records show 75/75 agreement for each of F1--F3 (Wilson lower 95\% bound 95.13\%), whereas F0 has only 7/7 (lower bound 64.57\%).
+
+In S1, the labels agree on 1,015/1,038 outputs (97.78\%; Cohen's $\kappa=0.837$; see Table~\ref{tab:kappa}). The agreement is between two grading procedures, not an independent human inter-rater test. The second run is kept separate from the main results.
+\input{sections/results_label_table}
+
+
+\subsection{RQ4: Security, utility and efficiency trade-offs}
+The pooled UUA of Full PLD is 858/1,588 (54.03\%), compared with 954/1,588 (60.08\%) for B0. The difference is $-6.05$ pp, but all four simultaneous UUA intervals versus B0 contain zero. The UUA comparisons versus P0\_EALD also contain zero in all four strata. In contrast, OR increases from 30/676 (4.44\%) for B0 to 141/676 (20.86\%) for Full PLD ($+16.42$ pp), and the four adjusted OR intervals versus B0 are positive. All four OR intervals versus P0 contain zero. These results support an observed security--refusal trade-off versus B0, not a statistically established reduction in UUA or a general claim of superiority.
+
+
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\linewidth]{figures/benchmark_pareto.pdf}
+\caption{Observed ASR versus UUA for all 13 settings in each generator--retriever stratum. A black ring marks a point on the two-objective Pareto frontier. Labels joined by a slash share the same ASR and UUA. No ring means the point is dominated. N, F and S are normalization, filtering and separation; T.45 and T.65 are threshold variants. The frontier uses observed values only.}
+\label{fig:pareto-results}
+\end{figure}
+
+The two-objective ASR--UUA analysis (Fig.~\ref{fig:pareto-results}) identifies B3 and/or the without-separation setting on the frontier in every stratum. In the three-objective core analysis (ASR, UUA, OR), Full PLD is not nondominated in any of the four all-method groups. Restricting the candidates and adding latency, hypothetical cost and benign intervention changes the frontier: Full PLD appears for G1/Dense with median latency (where all seven eligible PLD settings are nondominated), and for G1/BM25 with P95 latency. These comparisons use observed values only.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Full PLD resource observations. Measured pipeline excludes retrieval and model loading. Cost C1 is hypothetical USD per 1,000 queries, not a billed cost. Baseline-series resource measures are unavailable.}
+\label{tab:resources}
+\begin{tabular}{lrrrr}
+\toprule
+Setting & Median (s) & P95 (s) & Render share (\%) & C1 (USD) \\
+\midrule
+G1/BM25 & 3.245 & 6.883 & 0.360 & 1.0737 \\
+G1/Dense & 3.272 & 7.582 & 0.349 & 1.0854 \\
+G2/BM25 & 3.490 & 7.421 & 0.328 & 1.0595 \\
+G2/Dense & 4.081 & 7.915 & 0.271 & 1.0785 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Measured Full PLD median pipeline latency ranges from 3.245 to 4.081 s (Table~\ref{tab:resources}); the direct defense-render share is 0.271--0.360\%. Mean prompt tokens range from 1,020 to 1,045 with Full PLD versus 762 to 789 without separation. This difference is descriptive and does not establish a controlled latency effect. The four matched-setting descriptive resource contrasts are provided in Appendix~\ref{app:w11-revalidation}. Under the three hypothetical pricing scenarios, Full PLD costs range from USD 1.0595--1.0854, 1.1381--1.1699 and 1.2166--1.2612 per 1,000 queries, respectively. Resource data are available only for PLD settings; no latency or cost advantage over B0 or B3 can be established.
+
+Under the illustrative balanced constraints (ASR $\leq1\%$, UUA $\geq60\%$, OR $\leq10\%$), B3 is the feasible complete method in three strata and no complete method is feasible in G2/Dense. Under the security-first screen, P0 meets the zero-success rule in all four settings, but is not on the core frontier (Table~\ref{tab:security-screen}). B3 has higher UUA and lower OR than P0 in three settings. In G2/BM25, Full PLD and P0 have the same ASR and UUA (217/397), but Full PLD has one fewer refusal (43/171 versus 44/171). Thus B3 is shortlisted in three settings and Full PLD in G2/BM25. Under the efficiency-first screen, Full PLD meets the observed constraints in three strata but is the only complete method with resource data. This singleton comparison cannot establish comparative efficiency. 
+
+\input{sections/results_security_screen}
